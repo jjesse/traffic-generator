@@ -1,0 +1,23 @@
+# Website List for Traffic Generator
+# Lines starting with # are comments and will be ignored
+# URLs can be with or without http:// prefix (https:// will be added automatically)
+
+# Popular News Sites
+bbc.com
+cnn.com
+reuters.com
+
+# Tech Sites
+github.com
+stackoverflow.com
+news.ycombinator.com
+
+# Search Engines
+google.com
+bing.com
+duckduckgo.com
+
+# Social Media (Note: Some sites may have rate limiting)
+# twitter.com
+# reddit.com
+# linkedin.com
