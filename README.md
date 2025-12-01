@@ -1,6 +1,12 @@
 # Traffic Generator
 
-A simple Python script to generate web traffic by visiting a list of websites. Useful for testing, analytics validation, or simulating user activity.
+A simple script to generate web traffic by visiting a list of websites. Useful for testing, analytics validation, or simulating user activity.
+
+**Available in two versions:**
+- 🐍 **Python** (`traffic.py`) - Cross-platform, requires Python 3.6+
+- 💻 **PowerShell** (`traffic.ps1`) - Native Windows support, no dependencies
+
+See [README-PowerShell.md](README-PowerShell.md) for PowerShell-specific instructions.
 
 ## Features
 
