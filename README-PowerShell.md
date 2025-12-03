@@ -9,23 +9,45 @@ PowerShell implementation of the traffic generator for Windows users. Generates 
 
 ## Quick Start
 
+### ⚠️ IMPORTANT: If Downloaded from Internet
+
+If you downloaded this script, Windows marks it as potentially unsafe. You'll see a security warning when running it.
+
+**Fix this FIRST (required for downloaded scripts):**
+
+```powershell
+# Navigate to the script directory
+cd C:\Users\YourUsername\Downloads\traffic-generator-master
+
+# Unblock the script (removes internet zone marker)
+Unblock-File -Path .\traffic.ps1
+
+# Verify it's unblocked
+Get-Item .\traffic.ps1 | Unblock-File
+```
+
+**Alternative: Right-click method**
+1. Right-click `traffic.ps1` → **Properties**
+2. At the bottom, check **"Unblock"**
+3. Click **OK**
+
 ### 1. Enable Script Execution
 
 PowerShell has execution policies that restrict running scripts for security. You need to allow script execution.
 
-#### Option A: Unrestricted (Easiest for Testing)
+#### Option A: RemoteSigned (Recommended)
+Allows local scripts to run, requires downloaded scripts to be unblocked:
+```powershell
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+```
+
+#### Option B: Unrestricted (Less Secure but Easier)
 Open PowerShell as Administrator and run:
 ```powershell
 Set-ExecutionPolicy -ExecutionPolicy Unrestricted -Scope CurrentUser
 ```
 
-#### Option B: RemoteSigned (Recommended)
-Allows local scripts to run but requires downloaded scripts to be signed:
-```powershell
-Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
-```
-
-#### Option C: Bypass for Single Session (No Changes)
+#### Option C: Bypass for Single Session (No Permanent Changes)
 Run scripts without changing system policy (temporary):
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\traffic.ps1 -WebsitesFile websites.txt
@@ -36,16 +58,7 @@ powershell -ExecutionPolicy Bypass -File .\traffic.ps1 -WebsitesFile websites.tx
 Get-ExecutionPolicy -List
 ```
 
-### 2. Unblock the Script (If Downloaded)
-
-If you downloaded the script from the internet, Windows may block it. Unblock it:
-```powershell
-Unblock-File -Path .\traffic.ps1
-```
-
-Or right-click the file → Properties → Check "Unblock" → OK
-
-### 3. Run the Script
+### 2. Run the Script
 
 ```powershell
 .\traffic.ps1 -WebsitesFile websites.txt
@@ -118,6 +131,31 @@ PowerShell supports tab completion for parameters:
 
 ## Troubleshooting
 
+### ⚠️ "Security warning - Do you want to run this script? [D] Do not run [R] Run once"
+**Problem:** Script downloaded from internet is marked as unsafe by Windows.
+
+**This is THE most common issue!**
+
+**Solution:** Unblock the script file:
+```powershell
+# Method 1: Command line (fastest)
+Unblock-File -Path .\traffic.ps1
+
+# Method 2: Unblock all files in directory
+Get-ChildItem -Path . -Recurse | Unblock-File
+
+# Method 3: Properties dialog
+# Right-click traffic.ps1 → Properties → Check "Unblock" → OK
+```
+
+**Why this happens:** Windows tags files downloaded from the internet with a "Zone.Identifier" alternate data stream. The `Unblock-File` command removes this tag.
+
+**Verify it's unblocked:**
+```powershell
+Get-Item .\traffic.ps1 | Select-Object -ExpandProperty FullName | Get-Content -Stream Zone.Identifier -ErrorAction SilentlyContinue
+# Should return nothing if unblocked successfully
+```
+
 ### "Cannot be loaded because running scripts is disabled"
 **Problem:** Execution policy is blocking scripts.
 
@@ -128,7 +166,7 @@ PowerShell supports tab completion for parameters:
 
 **Solution:** 
 - Use `Set-ExecutionPolicy RemoteSigned` instead of `AllSigned`, OR
-- Use `Unblock-File` command shown in Step 2
+- Use `Unblock-File` command to remove the internet marker
 
 ### "Access to the path is denied"
 **Problem:** Insufficient permissions.
