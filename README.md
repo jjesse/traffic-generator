@@ -1,84 +1,52 @@
 # Traffic Generator
 
-A simple script to generate web traffic by visiting a list of websites. Useful for testing, analytics validation, or simulating user activity.
+Simple scripts to generate web traffic by visiting websites from a list. Useful for testing web analytics, simulating user activity, and site monitoring.
 
-**Available in two versions:**
-- 🐍 **Python** (`traffic.py`) - Cross-platform, requires Python 3.6+
-- 💻 **PowerShell** (`traffic.ps1`) - Native Windows support, no dependencies
+## 📦 Two Versions Available
 
-See [README-PowerShell.md](README-PowerShell.md) for PowerShell-specific instructions.
+Choose the version that works best for your environment:
 
-## Features
+### 🐍 Python Version
+**File:** `traffic.py` | **Documentation:** [README-Python.md](README-Python.md)
 
-- 📋 Load websites from a text file
-- 🔄 Support for multiple cycles through the website list
-- 🎲 Optional randomization of visit order
-- ⏱️ Configurable delays between requests
-- 📊 Detailed statistics and success/failure tracking
-- 🔍 Verbose mode for debugging
+- ✅ Cross-platform (Linux, macOS, Windows)
+- ✅ Requires Python 3.6+
+- ✅ Single dependency (requests library)
+- ✅ Easily scheduled with cron, systemd, or Task Scheduler
 
-## Installation
-
-1. Clone or download this repository:
-```bash
-git clone <repository-url>
-cd traffic_generator
-```
-
-2. Install dependencies:
+**Quick start:**
 ```bash
 pip install -r requirements.txt
-```
-
-3. Make the script executable (Linux/Mac):
-```bash
-chmod +x traffic.py
-```
-
-## Usage
-
-### Basic Usage
-
-Visit websites from a list (one cycle):
-```bash
 ./traffic.py websites.txt
 ```
 
-Or using Python directly:
-```bash
-python3 traffic.py websites.txt
+### 💻 PowerShell Version
+**File:** `traffic.ps1` | **Documentation:** [README-PowerShell.md](README-PowerShell.md)
+
+- ✅ Native Windows support (PowerShell 5.1+)
+- ✅ No external dependencies
+- ✅ Works on Linux/macOS with PowerShell 7+
+- ✅ Easy scheduling with Windows Task Scheduler
+
+**Quick start:**
+```powershell
+Unblock-File -Path .\traffic.ps1
+.\traffic.ps1 -WebsitesFile websites.txt
 ```
 
-### Advanced Options
+## 🚀 Features
 
-**Verbose mode** - See detailed output for each visit:
-```bash
-./traffic.py websites.txt -v
-```
+- 📋 Load websites from a text file
+- 🔄 Multiple cycles through the website list
+- 🎲 Optional randomization of visit order
+- ⏱️ Configurable delays between requests (simulate human behavior)
+- 📊 Detailed statistics and success/failure tracking
+- 🔍 Verbose mode for debugging
+- ⏰ Easy to schedule for automated traffic generation
 
-**Multiple cycles** - Visit all sites multiple times:
-```bash
-./traffic.py websites.txt --cycles 5
-```
+## 📝 Website List Format
 
-**Randomize order** - Randomize website order each cycle:
-```bash
-./traffic.py websites.txt --randomize --cycles 3
-```
-
-**Custom delays** - Set min/max delay between requests:
-```bash
-./traffic.py websites.txt --delay-min 2.0 --delay-max 5.0
-```
-
-**Combined options**:
-```bash
-./traffic.py websites.txt -v -c 10 -r --delay-min 1.5 --delay-max 4.0
-```
-
-## Website List Format
-
-Create a text file with one URL per line:
+Both versions use the same text file format:
 
 ```
 # Comments start with #
@@ -90,58 +58,47 @@ https://example.com
 stackoverflow.com
 ```
 
-## Command Line Options
+See `websites.txt` for a complete example.
 
-```
-usage: traffic.py [-h] [-v] [-c CYCLES] [-r] [--delay-min DELAY_MIN] 
-                  [--delay-max DELAY_MAX] websites_file
+## 🎯 Common Use Cases
 
-positional arguments:
-  websites_file         Text file containing list of websites (one per line)
+- **Web Analytics Testing** - Verify tracking implementations
+- **Load Simulation** - Create realistic traffic patterns
+- **Site Monitoring** - Regular health checks across domains
+- **Development Testing** - Test proxies, rate limiting, caching
 
-optional arguments:
-  -h, --help            show this help message and exit
-  -v, --verbose         Show detailed output for each visit
-  -c, --cycles CYCLES   Number of times to cycle through the website list (default: 1)
-  -r, --randomize       Randomize the order of websites in each cycle
-  --delay-min DELAY_MIN Minimum delay between requests in seconds (default: 1.0)
-  --delay-max DELAY_MAX Maximum delay between requests in seconds (default: 3.0)
-```
+## 📚 Documentation
 
-## Example Output
+- **[README-Python.md](README-Python.md)** - Python version installation, usage, scheduling (cron/systemd), troubleshooting
+- **[README-PowerShell.md](README-PowerShell.md)** - PowerShell version setup, Windows Task Scheduler, troubleshooting
+- **[.github/copilot-instructions.md](.github/copilot-instructions.md)** - AI agent guidance for development
 
-```
-Starting traffic generation...
-Websites: 9
-Cycles: 1
-Total visits: 9
-------------------------------------------------------------
-Visiting: https://bbc.com... ✓ Success (234567 bytes)
-  Waiting 2.3s...
-Visiting: https://cnn.com... ✓ Success (456789 bytes)
-  Waiting 1.7s...
-...
-------------------------------------------------------------
-Traffic generation complete!
-✓ Successful: 8
-✗ Failed: 1
-Success rate: 88.9%
-```
+## ⚙️ Scheduling
 
-## Use Cases
+Both versions can be easily scheduled:
 
-- **Testing web analytics** - Generate traffic to verify tracking implementations
-- **Load simulation** - Create realistic traffic patterns for testing
-- **Site monitoring** - Regular health checks across multiple domains
-- **Development testing** - Test proxy configurations, rate limiting, etc.
+| Platform | Python | PowerShell |
+|----------|---------|------------|
+| **Linux** | cron, systemd timer | PowerShell 7 + cron |
+| **macOS** | cron, launchd | PowerShell 7 + cron |
+| **Windows** | Task Scheduler | Task Scheduler |
 
-## Notes
+See respective README files for detailed scheduling instructions.
 
-- The script uses a realistic User-Agent string to avoid being blocked
-- Respect website terms of service and rate limits
-- Some sites may have anti-bot measures that could block requests
+## 🔒 Security & Best Practices
+
+- Review scripts before running
 - Use reasonable delays to avoid overwhelming servers
+- Respect website terms of service and rate limits
+- Some sites may block automated traffic despite User-Agent spoofing
+- Always test scheduling commands manually first
 
-## License
+## 📄 License
 
 This project is open source and available for personal and educational use.
+
+---
+
+**Choose your version:**
+- 🐍 [Python Documentation →](README-Python.md)
+- 💻 [PowerShell Documentation →](README-PowerShell.md)
