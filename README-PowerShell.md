@@ -213,6 +213,175 @@ Traffic generation complete!
 Success rate: 88.9%
 ```
 
+## Scheduling with Task Scheduler (Windows 11)
+
+Automate traffic generation to run on a schedule using Windows Task Scheduler.
+
+### Quick Setup
+
+**1. Open Task Scheduler**
+- Press `Win + R`, type `taskschd.msc`, press Enter
+- Or search for "Task Scheduler" in Start menu
+
+**2. Create Basic Task**
+- Click **"Create Basic Task..."** in right panel
+- Name: `Traffic Generator`
+- Description: `Generate web traffic hourly`
+- Click **Next**
+
+**3. Set Trigger (Schedule)**
+
+Choose when to run:
+- **Daily** - Run every day at specific time
+- **Weekly** - Specific days of the week
+- **When I log on** - Run at login
+- **When the computer starts** - Run at boot
+
+Example: Run every 2 hours
+- Select **Daily**
+- Start date/time: Today, 8:00 AM
+- Recur every: 1 days
+- Click **Next**
+
+**4. Set Action**
+- Select **"Start a program"**
+- Click **Next**
+
+**5. Configure Program**
+
+**Program/script:**
+```
+powershell.exe
+```
+
+**Add arguments:**
+```
+-ExecutionPolicy Bypass -NoProfile -WindowStyle Hidden -File "C:\Path\To\traffic.ps1" -WebsitesFile "C:\Path\To\websites.txt"
+```
+
+**Start in (optional):**
+```
+C:\Path\To\
+```
+
+Replace `C:\Path\To\` with your actual path, e.g., `C:\Users\jjesse\Downloads\traffic-generator`
+
+Click **Next**, then **Finish**
+
+### Advanced Scheduling Options
+
+After creating the task, double-click it to edit:
+
+**General Tab:**
+- ✅ Check **"Run whether user is logged on or not"** (runs in background)
+- ✅ Check **"Run with highest privileges"** (if needed)
+- Configure for: **Windows 10/11**
+
+**Triggers Tab:**
+Edit trigger and set **"Repeat task every:"**
+- Every 1 hour for 12 hours
+- Every 2 hours indefinitely
+- Every 30 minutes
+
+**Actions Tab:**
+Edit and add verbose output or multiple cycles:
+```
+-ExecutionPolicy Bypass -NoProfile -File "C:\Path\To\traffic.ps1" -WebsitesFile "C:\Path\To\websites.txt" -Cycles 3 -Randomize
+```
+
+**Conditions Tab:**
+- Uncheck **"Start the task only if the computer is on AC power"** (for laptops)
+- Check **"Wake the computer to run this task"** (optional)
+
+**Settings Tab:**
+- ✅ Check **"Allow task to be run on demand"**
+- ✅ Check **"Run task as soon as possible after a scheduled start is missed"**
+- If task fails, restart every: **1 minute**, Attempt to restart up to: **3 times**
+
+### Alternative: PowerShell Scheduled Job
+
+Create scheduled job directly in PowerShell:
+
+```powershell
+# Create a daily job at 9 AM
+$trigger = New-JobTrigger -Daily -At "9:00AM"
+$options = New-ScheduledJobOption -RunElevated -StartIfOnBattery -ContinueIfGoingOnBattery
+
+Register-ScheduledJob -Name "TrafficGenerator" `
+    -FilePath "C:\Path\To\traffic.ps1" `
+    -ArgumentList @("-WebsitesFile", "C:\Path\To\websites.txt", "-Cycles", "5") `
+    -Trigger $trigger `
+    -ScheduledJobOption $options
+```
+
+**View scheduled jobs:**
+```powershell
+Get-ScheduledJob
+Get-Job  # See results after it runs
+```
+
+**Remove scheduled job:**
+```powershell
+Unregister-ScheduledJob -Name "TrafficGenerator"
+```
+
+### Example Schedules
+
+**Generate traffic every 2 hours during work day:**
+- Trigger: Daily at 8:00 AM
+- Repeat every: 2 hours for 10 hours (8 AM - 6 PM)
+
+**Generate traffic every hour, randomized:**
+- Arguments: `-ExecutionPolicy Bypass -File "C:\...\traffic.ps1" -WebsitesFile "C:\...\websites.txt" -Cycles 3 -Randomize`
+- Trigger: Daily at midnight
+- Repeat every: 1 hour for 24 hours
+
+**Multiple times per day with different websites:**
+
+Create multiple tasks:
+- Task 1: Morning traffic (8 AM) - `websites-morning.txt`
+- Task 2: Afternoon traffic (2 PM) - `websites-afternoon.txt`
+- Task 3: Evening traffic (8 PM) - `websites-evening.txt`
+
+### Logging Output
+
+To capture output to a log file, modify the arguments:
+
+```powershell
+-ExecutionPolicy Bypass -Command "& 'C:\Path\To\traffic.ps1' -WebsitesFile 'C:\Path\To\websites.txt' -VerboseOutput | Tee-Object -FilePath 'C:\Path\To\logs\traffic-$(Get-Date -Format yyyy-MM-dd-HHmm).log'"
+```
+
+### Testing Your Scheduled Task
+
+**Run immediately (don't wait for schedule):**
+1. Open Task Scheduler
+2. Find your task
+3. Right-click → **Run**
+4. Check **History** tab for results
+
+**Check if task ran successfully:**
+- Task Scheduler → Select task → **History** tab
+- Look for Event ID 200 (Success) or 103 (Failed)
+
+### Troubleshooting Scheduled Tasks
+
+**Task shows "Success" but nothing happens:**
+- Check file paths are absolute (not relative)
+- Verify execution policy allows scripts
+- Test the command in PowerShell manually first
+
+**"The system cannot find the file specified":**
+- Use full paths for both script and websites file
+- Ensure no spaces in path without quotes
+
+**Task won't run when logged off:**
+- Edit task → General tab → "Run whether user is logged on or not"
+- Enter your password when prompted
+
+**Script runs but fails silently:**
+- Remove `-WindowStyle Hidden` to see errors
+- Add logging to capture output (see Logging section above)
+
 ## Cross-Platform Notes
 
 This script works on:
