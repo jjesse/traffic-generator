@@ -22,10 +22,12 @@ except ImportError:
 class TrafficGenerator:
     """Generate web traffic by visiting a list of websites"""
     
-    def __init__(self, verbose: bool = False, delay_range: tuple = (1, 3), timeout: int = 10):
+    def __init__(self, verbose: bool = False, delay_range: tuple = (1, 3), timeout: int = 10, max_retries: int = 2, retry_delay: float = 1.0):
         self.verbose = verbose
         self.delay_range = delay_range
         self.timeout = timeout
+        self.max_retries = max_retries
+        self.retry_delay = retry_delay
         self.session = requests.Session()
         self.session.headers.update({
             'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
@@ -53,26 +55,85 @@ class TrafficGenerator:
             sys.exit(1)
     
     def visit_website(self, url: str) -> bool:
-        """Visit a single website and return success status"""
-        try:
-            if self.verbose:
-                print(f"Visiting: {url}...", end=' ')
-            
-            response = self.session.get(url, timeout=self.timeout, allow_redirects=True)
-            
-            if response.status_code == 200:
+        """Visit a single website with retry logic and return success status"""
+        attempt = 0
+        
+        while attempt <= self.max_retries:
+            try:
                 if self.verbose:
-                    print(f"✓ Success ({len(response.content)} bytes)")
-                return True
-            else:
-                if self.verbose:
-                    print(f"⚠ Status {response.status_code}")
-                return False
+                    if attempt > 0:
+                        print(f"Visiting: {url}... (retry {attempt}/{self.max_retries})", end=' ')
+                    else:
+                        print(f"Visiting: {url}...", end=' ')
                 
-        except RequestException as e:
-            if self.verbose:
-                print(f"✗ Failed: {str(e)}")
+                response = self.session.get(url, timeout=self.timeout, allow_redirects=True)
+                
+                if response.status_code == 200:
+                    if self.verbose:
+                        print(f"✓ Success ({len(response.content)} bytes)")
+                    return True
+                else:
+                    if self.verbose:
+                        print(f"⚠ Status {response.status_code}")
+                    # Non-200 status codes are permanent failures, don't retry
+                    return False
+                    
+            except RequestException as e:
+                # Distinguish between transient and permanent failures
+                is_transient = self._is_transient_error(e)
+                
+                if attempt < self.max_retries and is_transient:
+                    # Transient error - retry with exponential backoff
+                    backoff_delay = self.retry_delay * (2 ** attempt)
+                    if self.verbose:
+                        print(f"✗ Failed: {str(e)}")
+                        print(f"  Retrying in {backoff_delay:.1f}s...", end=' ')
+                    time.sleep(backoff_delay)
+                    attempt += 1
+                else:
+                    # Permanent failure or max retries exceeded
+                    if self.verbose:
+                        if is_transient:
+                            print(f"✗ Failed after {attempt + 1} attempts: {str(e)}")
+                        else:
+                            print(f"✗ Failed (permanent): {str(e)}")
+                    return False
+        
+        return False
+    
+    def _is_transient_error(self, exception: RequestException) -> bool:
+        """Determine if an error is transient (should retry) or permanent (should skip)"""
+        import requests.exceptions as req_exc
+        
+        # Transient errors that warrant retry
+        transient_errors = (
+            req_exc.ConnectionError,
+            req_exc.Timeout,
+            req_exc.ConnectTimeout,
+            req_exc.ReadTimeout,
+        )
+        
+        # Permanent errors that should not be retried
+        permanent_errors = (
+            req_exc.InvalidURL,
+            req_exc.InvalidSchema,
+            req_exc.MissingSchema,
+        )
+        
+        if isinstance(exception, permanent_errors):
             return False
+        
+        if isinstance(exception, transient_errors):
+            return True
+        
+        # HTTPError - check status code
+        if isinstance(exception, req_exc.HTTPError):
+            if hasattr(exception, 'response') and exception.response is not None:
+                # 5xx errors are transient (server issues), 4xx are permanent (client issues)
+                return 500 <= exception.response.status_code < 600
+        
+        # Default to transient for unknown errors
+        return True
     
     def generate_traffic(self, websites: List[str], cycles: int = 1, randomize: bool = False):
         """Generate traffic by visiting all websites"""
@@ -157,6 +218,18 @@ def main():
         default=10,
         help='Request timeout in seconds (default: 10)'
     )
+    parser.add_argument(
+        '--max-retries',
+        type=int,
+        default=2,
+        help='Maximum number of retries for failed requests (default: 2)'
+    )
+    parser.add_argument(
+        '--retry-delay',
+        type=float,
+        default=1.0,
+        help='Initial delay between retries in seconds, doubles with each retry (default: 1.0)'
+    )
     
     args = parser.parse_args()
     
@@ -170,11 +243,22 @@ def main():
         print("Error: Timeout must be greater than 0")
         sys.exit(1)
     
+    # Validate retry parameters
+    if args.max_retries < 0:
+        print("Error: Max retries must be 0 or greater")
+        sys.exit(1)
+    
+    if args.retry_delay <= 0:
+        print("Error: Retry delay must be greater than 0")
+        sys.exit(1)
+    
     # Create traffic generator
     generator = TrafficGenerator(
         verbose=args.verbose,
         delay_range=(args.delay_min, args.delay_max),
-        timeout=args.timeout
+        timeout=args.timeout,
+        max_retries=args.max_retries,
+        retry_delay=args.retry_delay
     )
     
     # Load websites

@@ -15,11 +15,12 @@
    - ✔️ Default remains 10 seconds for backward compatibility
    - **Implementation:** Easy in both (argparse parameter / PowerShell parameter)
 
-2. **Add Retry Logic** ✅ Both
-   - Currently fails immediately on network errors
-   - Implement configurable retry count (default: 2-3 retries with exponential backoff)
-   - Distinguish between transient (retry) and permanent failures (skip)
-   - Add `--retry` and `--retry-delay` CLI options
+2. **Add Retry Logic** ✅ Both ✔️ **COMPLETED**
+   - ~~Currently fails immediately on network errors~~
+   - ✔️ Implemented configurable retry count (default: 2 retries with exponential backoff)
+   - ✔️ Distinguishes between transient (timeout, connection errors) and permanent failures (4xx errors, invalid URLs)
+   - ✔️ Added `--max-retries` and `--retry-delay` CLI options (Python) / `-MaxRetries` and `-RetryDelay` parameters (PowerShell)
+   - ✔️ Exponential backoff: delay doubles with each retry attempt
    - **Implementation:** Easy in both (while loop with counter, `time.sleep()` / `Start-Sleep`)
 
 3. **Logging to File** ✅ Both

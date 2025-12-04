@@ -97,9 +97,14 @@ Get-ExecutionPolicy -List
 .\traffic.ps1 -WebsitesFile websites.txt -Timeout 15
 ```
 
+**Retry failed requests:**
+```powershell
+.\traffic.ps1 -WebsitesFile websites.txt -MaxRetries 3 -RetryDelay 2.0
+```
+
 **Combined options:**
 ```powershell
-.\traffic.ps1 -WebsitesFile websites.txt -VerboseOutput -Cycles 10 -Randomize -DelayMin 1.5 -DelayMax 4.0 -Timeout 15
+.\traffic.ps1 -WebsitesFile websites.txt -VerboseOutput -Cycles 10 -Randomize -DelayMin 1.5 -DelayMax 4.0 -Timeout 15 -MaxRetries 3
 ```
 
 ## Parameters
@@ -113,6 +118,8 @@ Get-ExecutionPolicy -List
 | `-DelayMin` | Double | No | 1.0 | Minimum delay between requests (seconds) |
 | `-DelayMax` | Double | No | 3.0 | Maximum delay between requests (seconds) |
 | `-Timeout` | Int | No | 10 | Request timeout in seconds |
+| `-MaxRetries` | Int | No | 2 | Maximum number of retries for failed requests |
+| `-RetryDelay` | Double | No | 1.0 | Initial delay between retries (seconds), doubles each retry |
 
 ## PowerShell-Specific Features
 

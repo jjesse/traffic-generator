@@ -72,9 +72,14 @@ python3 traffic.py websites.txt
 ./traffic.py websites.txt --timeout 15
 ```
 
+**Retry failed requests** - Automatically retry transient failures:
+```bash
+./traffic.py websites.txt --max-retries 3 --retry-delay 2.0
+```
+
 **Combined options**:
 ```bash
-./traffic.py websites.txt -v -c 10 -r --delay-min 1.5 --delay-max 4.0 --timeout 15
+./traffic.py websites.txt -v -c 10 -r --delay-min 1.5 --delay-max 4.0 --timeout 15 --max-retries 3
 ```
 
 ## Website List Format
@@ -95,7 +100,9 @@ stackoverflow.com
 
 ```
 usage: traffic.py [-h] [-v] [-c CYCLES] [-r] [--delay-min DELAY_MIN] 
-                  [--delay-max DELAY_MAX] websites_file
+                  [--delay-max DELAY_MAX] [--timeout TIMEOUT]
+                  [--max-retries MAX_RETRIES] [--retry-delay RETRY_DELAY]
+                  websites_file
 
 positional arguments:
   websites_file         Text file containing list of websites (one per line)
@@ -108,6 +115,10 @@ optional arguments:
   --delay-min DELAY_MIN Minimum delay between requests in seconds (default: 1.0)
   --delay-max DELAY_MAX Maximum delay between requests in seconds (default: 3.0)
   --timeout TIMEOUT     Request timeout in seconds (default: 10)
+  --max-retries MAX_RETRIES
+                        Maximum number of retries for failed requests (default: 2)
+  --retry-delay RETRY_DELAY
+                        Initial delay between retries in seconds, doubles with each retry (default: 1.0)
 ```
 
 ## Example Output

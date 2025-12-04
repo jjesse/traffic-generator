@@ -27,11 +27,20 @@
 .PARAMETER Timeout
     Request timeout in seconds (default: 10)
 
+.PARAMETER MaxRetries
+    Maximum number of retries for failed requests (default: 2)
+
+.PARAMETER RetryDelay
+    Initial delay between retries in seconds, doubles with each retry (default: 1.0)
+
 .EXAMPLE
     .\traffic.ps1 -WebsitesFile websites.txt
 
 .EXAMPLE
-    .\traffic.ps1 -WebsitesFile websites.txt -Verbose -Cycles 5 -Randomize
+    .\traffic.ps1 -WebsitesFile websites.txt -VerboseOutput -Cycles 5 -Randomize
+
+.EXAMPLE
+    .\traffic.ps1 -WebsitesFile websites.txt -MaxRetries 3 -RetryDelay 2.0
 #>
 
 [CmdletBinding()]
@@ -55,7 +64,13 @@ param(
     [double]$DelayMax = 3.0,
     
     [Parameter(Mandatory=$false)]
-    [int]$Timeout = 10
+    [int]$Timeout = 10,
+    
+    [Parameter(Mandatory=$false)]
+    [int]$MaxRetries = 2,
+    
+    [Parameter(Mandatory=$false)]
+    [double]$RetryDelay = 1.0
 )
 
 # Class to manage traffic generation
@@ -64,14 +79,18 @@ class TrafficGenerator {
     [double]$MinDelay
     [double]$MaxDelay
     [int]$Timeout
+    [int]$MaxRetries
+    [double]$RetryDelay
     [int]$Successful
     [int]$Failed
     
-    TrafficGenerator([bool]$verbose, [double]$minDelay, [double]$maxDelay, [int]$timeout) {
+    TrafficGenerator([bool]$verbose, [double]$minDelay, [double]$maxDelay, [int]$timeout, [int]$maxRetries, [double]$retryDelay) {
         $this.VerboseMode = $verbose
         $this.MinDelay = $minDelay
         $this.MaxDelay = $maxDelay
         $this.Timeout = $timeout
+        $this.MaxRetries = $maxRetries
+        $this.RetryDelay = $retryDelay
         $this.Successful = 0
         $this.Failed = 0
     }
@@ -106,37 +125,122 @@ class TrafficGenerator {
     }
     
     [bool] VisitWebsite([string]$url) {
-        try {
-            if ($this.VerboseMode) {
-                Write-Host "Visiting: $url..." -NoNewline
-            }
-            
-            # Make web request
-            $response = Invoke-WebRequest -Uri $url -TimeoutSec $this.Timeout -UseBasicParsing -MaximumRedirection 5 -ErrorAction Stop
-            
-            if ($response.StatusCode -eq 200) {
+        $attempt = 0
+        
+        while ($attempt -le $this.MaxRetries) {
+            try {
                 if ($this.VerboseMode) {
-                    $size = $response.Content.Length
-                    Write-Host " `u{2713} Success ($size bytes)" -ForegroundColor Green
+                    if ($attempt -gt 0) {
+                        Write-Host "Visiting: $url... (retry $attempt/$($this.MaxRetries))" -NoNewline
+                    }
+                    else {
+                        Write-Host "Visiting: $url..." -NoNewline
+                    }
                 }
-                $this.Successful++
-                return $true
+                
+                # Make web request
+                $response = Invoke-WebRequest -Uri $url -TimeoutSec $this.Timeout -UseBasicParsing -MaximumRedirection 5 -ErrorAction Stop
+                
+                if ($response.StatusCode -eq 200) {
+                    if ($this.VerboseMode) {
+                        $size = $response.Content.Length
+                        Write-Host " `u{2713} Success ($size bytes)" -ForegroundColor Green
+                    }
+                    $this.Successful++
+                    return $true
+                }
+                else {
+                    if ($this.VerboseMode) {
+                        Write-Host " `u{26A0} Status $($response.StatusCode)" -ForegroundColor Yellow
+                    }
+                    # Non-200 status codes are permanent failures, don't retry
+                    $this.Failed++
+                    return $false
+                }
             }
-            else {
-                if ($this.VerboseMode) {
-                    Write-Host " `u{26A0} Status $($response.StatusCode)" -ForegroundColor Yellow
+            catch {
+                # Determine if error is transient
+                $isTransient = $this.IsTransientError($_.Exception)
+                
+                if ($attempt -lt $this.MaxRetries -and $isTransient) {
+                    # Transient error - retry with exponential backoff
+                    $backoffDelay = $this.RetryDelay * [Math]::Pow(2, $attempt)
+                    if ($this.VerboseMode) {
+                        Write-Host " `u{2717} Failed: $($_.Exception.Message)" -ForegroundColor Red
+                        Write-Host "  Retrying in $([math]::Round($backoffDelay, 1))s..." -NoNewline -ForegroundColor Gray
+                    }
+                    Start-Sleep -Seconds $backoffDelay
+                    $attempt++
                 }
-                $this.Failed++
+                else {
+                    # Permanent failure or max retries exceeded
+                    if ($this.VerboseMode) {
+                        if ($isTransient) {
+                            Write-Host " `u{2717} Failed after $($attempt + 1) attempts: $($_.Exception.Message)" -ForegroundColor Red
+                        }
+                        else {
+                            Write-Host " `u{2717} Failed (permanent): $($_.Exception.Message)" -ForegroundColor Red
+                        }
+                    }
+                    $this.Failed++
+                    return $false
+                }
+            }
+        }
+        
+        $this.Failed++
+        return $false
+    }
+    
+    [bool] IsTransientError([System.Exception]$exception) {
+        # Determine if an error is transient (should retry) or permanent (should skip)
+        $transientPatterns = @(
+            "timed out",
+            "timeout",
+            "connection",
+            "network",
+            "temporarily unavailable",
+            "service unavailable",
+            "502",
+            "503",
+            "504"
+        )
+        
+        $permanentPatterns = @(
+            "invalid url",
+            "invalid uri",
+            "not found",
+            "404",
+            "forbidden",
+            "403",
+            "unauthorized",
+            "401"
+        )
+        
+        $errorMessage = $exception.Message.ToLower()
+        
+        # Check for permanent errors first
+        foreach ($pattern in $permanentPatterns) {
+            if ($errorMessage -match $pattern) {
                 return $false
             }
         }
-        catch {
-            if ($this.VerboseMode) {
-                Write-Host " `u{2717} Failed: $($_.Exception.Message)" -ForegroundColor Red
+        
+        # Check for transient errors
+        foreach ($pattern in $transientPatterns) {
+            if ($errorMessage -match $pattern) {
+                return $true
             }
-            $this.Failed++
-            return $false
         }
+        
+        # Check exception type
+        $exceptionType = $exception.GetType().Name
+        if ($exceptionType -match "WebException|IOException|SocketException") {
+            return $true
+        }
+        
+        # Default to transient for unknown errors
+        return $true
     }
     
     [void] GenerateTraffic([string[]]$websites, [int]$cycles, [bool]$randomize) {
@@ -200,8 +304,19 @@ function Main {
         exit 1
     }
     
+    # Validate retry parameters
+    if ($MaxRetries -lt 0) {
+        Write-Error "Error: Max retries must be 0 or greater"
+        exit 1
+    }
+    
+    if ($RetryDelay -le 0) {
+        Write-Error "Error: Retry delay must be greater than 0"
+        exit 1
+    }
+    
     # Create traffic generator
-    $generator = [TrafficGenerator]::new($VerboseOutput, $DelayMin, $DelayMax, $Timeout)
+    $generator = [TrafficGenerator]::new($VerboseOutput, $DelayMin, $DelayMax, $Timeout, $MaxRetries, $RetryDelay)
     
     # Load websites
     $websites = $generator.LoadWebsites($WebsitesFile)
