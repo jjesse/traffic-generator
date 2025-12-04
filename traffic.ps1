@@ -24,6 +24,9 @@
 .PARAMETER DelayMax
     Maximum delay between requests in seconds (default: 3.0)
 
+.PARAMETER Timeout
+    Request timeout in seconds (default: 10)
+
 .EXAMPLE
     .\traffic.ps1 -WebsitesFile websites.txt
 
@@ -49,7 +52,10 @@ param(
     [double]$DelayMin = 1.0,
     
     [Parameter(Mandatory=$false)]
-    [double]$DelayMax = 3.0
+    [double]$DelayMax = 3.0,
+    
+    [Parameter(Mandatory=$false)]
+    [int]$Timeout = 10
 )
 
 # Class to manage traffic generation
@@ -57,13 +63,15 @@ class TrafficGenerator {
     [bool]$VerboseMode
     [double]$MinDelay
     [double]$MaxDelay
+    [int]$Timeout
     [int]$Successful
     [int]$Failed
     
-    TrafficGenerator([bool]$verbose, [double]$minDelay, [double]$maxDelay) {
+    TrafficGenerator([bool]$verbose, [double]$minDelay, [double]$maxDelay, [int]$timeout) {
         $this.VerboseMode = $verbose
         $this.MinDelay = $minDelay
         $this.MaxDelay = $maxDelay
+        $this.Timeout = $timeout
         $this.Successful = 0
         $this.Failed = 0
     }
@@ -104,7 +112,7 @@ class TrafficGenerator {
             }
             
             # Make web request
-            $response = Invoke-WebRequest -Uri $url -TimeoutSec 10 -UseBasicParsing -MaximumRedirection 5 -ErrorAction Stop
+            $response = Invoke-WebRequest -Uri $url -TimeoutSec $this.Timeout -UseBasicParsing -MaximumRedirection 5 -ErrorAction Stop
             
             if ($response.StatusCode -eq 200) {
                 if ($this.VerboseMode) {
@@ -186,8 +194,14 @@ function Main {
         exit 1
     }
     
+    # Validate timeout
+    if ($Timeout -le 0) {
+        Write-Error "Error: Timeout must be greater than 0"
+        exit 1
+    }
+    
     # Create traffic generator
-    $generator = [TrafficGenerator]::new($VerboseOutput, $DelayMin, $DelayMax)
+    $generator = [TrafficGenerator]::new($VerboseOutput, $DelayMin, $DelayMax, $Timeout)
     
     # Load websites
     $websites = $generator.LoadWebsites($WebsitesFile)

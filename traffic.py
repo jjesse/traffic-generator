@@ -22,9 +22,10 @@ except ImportError:
 class TrafficGenerator:
     """Generate web traffic by visiting a list of websites"""
     
-    def __init__(self, verbose: bool = False, delay_range: tuple = (1, 3)):
+    def __init__(self, verbose: bool = False, delay_range: tuple = (1, 3), timeout: int = 10):
         self.verbose = verbose
         self.delay_range = delay_range
+        self.timeout = timeout
         self.session = requests.Session()
         self.session.headers.update({
             'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
@@ -57,7 +58,7 @@ class TrafficGenerator:
             if self.verbose:
                 print(f"Visiting: {url}...", end=' ')
             
-            response = self.session.get(url, timeout=10, allow_redirects=True)
+            response = self.session.get(url, timeout=self.timeout, allow_redirects=True)
             
             if response.status_code == 200:
                 if self.verbose:
@@ -150,6 +151,12 @@ def main():
         default=3.0,
         help='Maximum delay between requests in seconds (default: 3.0)'
     )
+    parser.add_argument(
+        '--timeout',
+        type=int,
+        default=10,
+        help='Request timeout in seconds (default: 10)'
+    )
     
     args = parser.parse_args()
     
@@ -158,10 +165,16 @@ def main():
         print("Error: Invalid delay range")
         sys.exit(1)
     
+    # Validate timeout
+    if args.timeout <= 0:
+        print("Error: Timeout must be greater than 0")
+        sys.exit(1)
+    
     # Create traffic generator
     generator = TrafficGenerator(
         verbose=args.verbose,
-        delay_range=(args.delay_min, args.delay_max)
+        delay_range=(args.delay_min, args.delay_max),
+        timeout=args.timeout
     )
     
     # Load websites

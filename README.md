@@ -18,6 +18,7 @@ Choose the version that works best for your environment:
 ```bash
 pip install -r requirements.txt
 ./traffic.py websites.txt
+./traffic.py websites.txt --timeout 15  # Custom timeout
 ```
 
 ### 💻 PowerShell Version
@@ -32,6 +33,7 @@ pip install -r requirements.txt
 ```powershell
 Unblock-File -Path .\traffic.ps1
 .\traffic.ps1 -WebsitesFile websites.txt
+.\traffic.ps1 -WebsitesFile websites.txt -Timeout 15  # Custom timeout
 ```
 
 ## 🚀 Features

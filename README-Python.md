@@ -67,9 +67,14 @@ python3 traffic.py websites.txt
 ./traffic.py websites.txt --delay-min 2.0 --delay-max 5.0
 ```
 
+**Custom timeout** - Set request timeout (useful for slow or fast networks):
+```bash
+./traffic.py websites.txt --timeout 15
+```
+
 **Combined options**:
 ```bash
-./traffic.py websites.txt -v -c 10 -r --delay-min 1.5 --delay-max 4.0
+./traffic.py websites.txt -v -c 10 -r --delay-min 1.5 --delay-max 4.0 --timeout 15
 ```
 
 ## Website List Format
@@ -102,6 +107,7 @@ optional arguments:
   -r, --randomize       Randomize the order of websites in each cycle
   --delay-min DELAY_MIN Minimum delay between requests in seconds (default: 1.0)
   --delay-max DELAY_MAX Maximum delay between requests in seconds (default: 3.0)
+  --timeout TIMEOUT     Request timeout in seconds (default: 10)
 ```
 
 ## Example Output
@@ -368,9 +374,10 @@ export PYTHONWARNINGS="ignore:Unverified HTTPS request"
 **Problem:** Network issues or slow sites.
 
 **Solution:**
-- Increase timeout in script (modify `timeout=10` in `visit_website()`)
+- Increase timeout with `--timeout 20` (default is 10 seconds)
 - Use longer delays: `--delay-min 3.0 --delay-max 7.0`
 - Remove problematic sites from websites.txt
+- For very fast local networks, you can decrease timeout: `--timeout 5`
 
 ### Cron job doesn't run
 

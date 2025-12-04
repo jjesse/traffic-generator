@@ -92,9 +92,14 @@ Get-ExecutionPolicy -List
 .\traffic.ps1 -WebsitesFile websites.txt -DelayMin 2.0 -DelayMax 5.0
 ```
 
+**Custom timeout:**
+```powershell
+.\traffic.ps1 -WebsitesFile websites.txt -Timeout 15
+```
+
 **Combined options:**
 ```powershell
-.\traffic.ps1 -WebsitesFile websites.txt -VerboseOutput -Cycles 10 -Randomize -DelayMin 1.5 -DelayMax 4.0
+.\traffic.ps1 -WebsitesFile websites.txt -VerboseOutput -Cycles 10 -Randomize -DelayMin 1.5 -DelayMax 4.0 -Timeout 15
 ```
 
 ## Parameters
@@ -107,6 +112,7 @@ Get-ExecutionPolicy -List
 | `-Randomize` | Switch | No | False | Randomize website order each cycle |
 | `-DelayMin` | Double | No | 1.0 | Minimum delay between requests (seconds) |
 | `-DelayMax` | Double | No | 3.0 | Maximum delay between requests (seconds) |
+| `-Timeout` | Int | No | 10 | Request timeout in seconds |
 
 ## PowerShell-Specific Features
 

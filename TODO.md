@@ -8,10 +8,11 @@
 
 ### Functionality & Reliability
 
-1. **Add Configurable Timeout** ✅ Both
-   - Currently hardcoded to 10s in both implementations
-   - Add `--timeout` CLI argument (Python) and `-Timeout` parameter (PowerShell)
-   - Some sites may need longer/shorter timeouts based on geography or content size
+1. **Add Configurable Timeout** ✅ Both ✔️ **COMPLETED**
+   - ~~Currently hardcoded to 10s in both implementations~~
+   - ✔️ Added `--timeout` CLI argument (Python) and `-Timeout` parameter (PowerShell)
+   - ✔️ Validates timeout > 0
+   - ✔️ Default remains 10 seconds for backward compatibility
    - **Implementation:** Easy in both (argparse parameter / PowerShell parameter)
 
 2. **Add Retry Logic** ✅ Both

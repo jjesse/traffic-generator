@@ -31,6 +31,7 @@ Dual-implementation web traffic generator (Python + PowerShell) that visits webs
 python3 traffic.py websites.txt -v               # Verbose mode (show each visit)
 ./traffic.py websites.txt -c 5 -r                # 5 cycles, randomized order
 ./traffic.py websites.txt --delay-min 3 --delay-max 7  # Custom delays
+./traffic.py websites.txt --timeout 15                # Custom timeout (default: 10s)
 ```
 
 ### PowerShell version
@@ -38,6 +39,7 @@ python3 traffic.py websites.txt -v               # Verbose mode (show each visit
 .\traffic.ps1 -WebsitesFile websites.txt         # Basic usage
 .\traffic.ps1 -WebsitesFile websites.txt -VerboseOutput -Cycles 5 -Randomize
 .\traffic.ps1 -WebsitesFile websites.txt -DelayMin 3.0 -DelayMax 7.0
+.\traffic.ps1 -WebsitesFile websites.txt -Timeout 15  # Custom timeout (default: 10s)
 ```
 
 ### Setup
@@ -76,7 +78,6 @@ Set-ExecutionPolicy RemoteSigned -Scope CurrentUser  # Enable script execution
 - No JavaScript execution: Only fetches HTML (doesn't render or interact with page)
 - Rate limiting relies on delays only - no respect for robots.txt or API rate limits
 - Some sites may still block: Cloudflare, WAFs can detect automated traffic despite User-Agent
-- Fixed 10s timeout for all requests (not configurable via CLI)
 
 ## Scheduling & Automation Patterns
 - **Cron (Linux/macOS)**: Use absolute paths for Python executable and script: `/usr/bin/python3 /path/to/traffic.py /path/to/websites.txt`
