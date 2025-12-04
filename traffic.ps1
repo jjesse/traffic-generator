@@ -33,6 +33,9 @@
 .PARAMETER RetryDelay
     Initial delay between retries in seconds, doubles with each retry (default: 1.0)
 
+.PARAMETER LogFile
+    Log file path for structured logging (CSV or JSON format based on extension)
+
 .EXAMPLE
     .\traffic.ps1 -WebsitesFile websites.txt
 
@@ -41,6 +44,9 @@
 
 .EXAMPLE
     .\traffic.ps1 -WebsitesFile websites.txt -MaxRetries 3 -RetryDelay 2.0
+
+.EXAMPLE
+    .\traffic.ps1 -WebsitesFile websites.txt -LogFile "traffic-log.csv"
 #>
 
 [CmdletBinding()]
@@ -70,7 +76,10 @@ param(
     [int]$MaxRetries = 2,
     
     [Parameter(Mandatory=$false)]
-    [double]$RetryDelay = 1.0
+    [double]$RetryDelay = 1.0,
+    
+    [Parameter(Mandatory=$false)]
+    [string]$LogFile = $null
 )
 
 # Class to manage traffic generation
@@ -81,18 +90,38 @@ class TrafficGenerator {
     [int]$Timeout
     [int]$MaxRetries
     [double]$RetryDelay
+    [string]$LogFile
+    [string]$LogFormat
+    [System.Collections.ArrayList]$LogEntries
     [int]$Successful
     [int]$Failed
     
-    TrafficGenerator([bool]$verbose, [double]$minDelay, [double]$maxDelay, [int]$timeout, [int]$maxRetries, [double]$retryDelay) {
+    TrafficGenerator([bool]$verbose, [double]$minDelay, [double]$maxDelay, [int]$timeout, [int]$maxRetries, [double]$retryDelay, [string]$logFile) {
         $this.VerboseMode = $verbose
         $this.MinDelay = $minDelay
         $this.MaxDelay = $maxDelay
         $this.Timeout = $timeout
         $this.MaxRetries = $maxRetries
         $this.RetryDelay = $retryDelay
+        $this.LogFile = $logFile
+        $this.LogEntries = [System.Collections.ArrayList]::new()
         $this.Successful = 0
         $this.Failed = 0
+        
+        # Determine log format from file extension
+        if ($logFile) {
+            if ($logFile.EndsWith('.json')) {
+                $this.LogFormat = 'json'
+            }
+            elseif ($logFile.EndsWith('.csv')) {
+                $this.LogFormat = 'csv'
+            }
+            else {
+                # Default to CSV if no extension specified
+                $this.LogFormat = 'csv'
+                $this.LogFile = "$logFile.csv"
+            }
+        }
     }
     
     [string[]] LoadWebsites([string]$filepath) {
@@ -126,6 +155,7 @@ class TrafficGenerator {
     
     [bool] VisitWebsite([string]$url) {
         $attempt = 0
+        $startTime = Get-Date
         
         while ($attempt -le $this.MaxRetries) {
             try {
@@ -140,11 +170,15 @@ class TrafficGenerator {
                 
                 # Make web request
                 $response = Invoke-WebRequest -Uri $url -TimeoutSec $this.Timeout -UseBasicParsing -MaximumRedirection 5 -ErrorAction Stop
+                $responseTime = ((Get-Date) - $startTime).TotalMilliseconds
+                $bytesReceived = $response.Content.Length
+                
+                # Log the visit
+                $this.LogVisit($url, $response.StatusCode, $responseTime, $bytesReceived, $true, $null, $attempt)
                 
                 if ($response.StatusCode -eq 200) {
                     if ($this.VerboseMode) {
-                        $size = $response.Content.Length
-                        Write-Host " `u{2713} Success ($size bytes)" -ForegroundColor Green
+                        Write-Host " `u{2713} Success ($bytesReceived bytes)" -ForegroundColor Green
                     }
                     $this.Successful++
                     return $true
@@ -174,12 +208,18 @@ class TrafficGenerator {
                 }
                 else {
                     # Permanent failure or max retries exceeded
+                    $responseTime = ((Get-Date) - $startTime).TotalMilliseconds
+                    $errorMessage = $_.Exception.Message
+                    
+                    # Log the failed visit
+                    $this.LogVisit($url, $null, $responseTime, 0, $false, $errorMessage, $attempt)
+                    
                     if ($this.VerboseMode) {
                         if ($isTransient) {
-                            Write-Host " `u{2717} Failed after $($attempt + 1) attempts: $($_.Exception.Message)" -ForegroundColor Red
+                            Write-Host " `u{2717} Failed after $($attempt + 1) attempts: $errorMessage" -ForegroundColor Red
                         }
                         else {
-                            Write-Host " `u{2717} Failed (permanent): $($_.Exception.Message)" -ForegroundColor Red
+                            Write-Host " `u{2717} Failed (permanent): $errorMessage" -ForegroundColor Red
                         }
                     }
                     $this.Failed++
@@ -190,6 +230,47 @@ class TrafficGenerator {
         
         $this.Failed++
         return $false
+    }
+    
+    [void] LogVisit([string]$url, $statusCode, [double]$responseTimeMs, [int]$bytesReceived, [bool]$success, [string]$error, [int]$retries) {
+        if (-not $this.LogFile) {
+            return
+        }
+        
+        $logEntry = [PSCustomObject]@{
+            timestamp = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ss.fffK")
+            url = $url
+            status_code = if ($statusCode) { $statusCode } else { "N/A" }
+            response_time_ms = [math]::Round($responseTimeMs, 2)
+            bytes_received = $bytesReceived
+            success = $success
+            error = if ($error) { $error } else { "" }
+            retries = $retries
+        }
+        
+        [void]$this.LogEntries.Add($logEntry)
+    }
+    
+    [void] WriteLogs() {
+        if (-not $this.LogFile -or $this.LogEntries.Count -eq 0) {
+            return
+        }
+        
+        try {
+            if ($this.LogFormat -eq 'json') {
+                $this.LogEntries | ConvertTo-Json | Out-File -FilePath $this.LogFile -Encoding UTF8
+            }
+            elseif ($this.LogFormat -eq 'csv') {
+                $this.LogEntries | Export-Csv -Path $this.LogFile -NoTypeInformation -Encoding UTF8
+            }
+            
+            if ($this.VerboseMode) {
+                Write-Host "`nLogs written to: $($this.LogFile)"
+            }
+        }
+        catch {
+            Write-Warning "Failed to write logs to $($this.LogFile): $_"
+        }
     }
     
     [bool] IsTransientError([System.Exception]$exception) {
@@ -280,6 +361,9 @@ class TrafficGenerator {
             }
         }
         
+        # Write logs to file
+        $this.WriteLogs()
+        
         Write-Host ("-" * 60)
         Write-Host "Traffic generation complete!" -ForegroundColor Cyan
         Write-Host "`u{2713} Successful: $($this.Successful)" -ForegroundColor Green
@@ -316,7 +400,7 @@ function Main {
     }
     
     # Create traffic generator
-    $generator = [TrafficGenerator]::new($VerboseOutput, $DelayMin, $DelayMax, $Timeout, $MaxRetries, $RetryDelay)
+    $generator = [TrafficGenerator]::new($VerboseOutput, $DelayMin, $DelayMax, $Timeout, $MaxRetries, $RetryDelay, $LogFile)
     
     # Load websites
     $websites = $generator.LoadWebsites($WebsitesFile)

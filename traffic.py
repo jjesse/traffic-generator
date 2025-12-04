@@ -7,8 +7,11 @@ import sys
 import time
 import argparse
 import random
+import csv
+import json
+from datetime import datetime
 from pathlib import Path
-from typing import List
+from typing import List, Optional, Dict, Any
 from urllib.parse import urlparse
 
 try:
@@ -22,12 +25,27 @@ except ImportError:
 class TrafficGenerator:
     """Generate web traffic by visiting a list of websites"""
     
-    def __init__(self, verbose: bool = False, delay_range: tuple = (1, 3), timeout: int = 10, max_retries: int = 2, retry_delay: float = 1.0):
+    def __init__(self, verbose: bool = False, delay_range: tuple = (1, 3), timeout: int = 10, max_retries: int = 2, retry_delay: float = 1.0, log_file: Optional[str] = None):
         self.verbose = verbose
         self.delay_range = delay_range
         self.timeout = timeout
         self.max_retries = max_retries
         self.retry_delay = retry_delay
+        self.log_file = log_file
+        self.log_format = None
+        self.log_entries = []
+        
+        # Determine log format from file extension
+        if log_file:
+            if log_file.endswith('.json'):
+                self.log_format = 'json'
+            elif log_file.endswith('.csv'):
+                self.log_format = 'csv'
+            else:
+                # Default to CSV if no extension specified
+                self.log_format = 'csv'
+                self.log_file = log_file + '.csv'
+        
         self.session = requests.Session()
         self.session.headers.update({
             'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
@@ -57,6 +75,7 @@ class TrafficGenerator:
     def visit_website(self, url: str) -> bool:
         """Visit a single website with retry logic and return success status"""
         attempt = 0
+        start_time = time.time()
         
         while attempt <= self.max_retries:
             try:
@@ -67,10 +86,15 @@ class TrafficGenerator:
                         print(f"Visiting: {url}...", end=' ')
                 
                 response = self.session.get(url, timeout=self.timeout, allow_redirects=True)
+                response_time = time.time() - start_time
+                bytes_received = len(response.content)
+                
+                # Log the visit
+                self._log_visit(url, response.status_code, response_time, bytes_received, True, None, attempt)
                 
                 if response.status_code == 200:
                     if self.verbose:
-                        print(f"✓ Success ({len(response.content)} bytes)")
+                        print(f"✓ Success ({bytes_received} bytes)")
                     return True
                 else:
                     if self.verbose:
@@ -92,11 +116,17 @@ class TrafficGenerator:
                     attempt += 1
                 else:
                     # Permanent failure or max retries exceeded
+                    response_time = time.time() - start_time
+                    error_message = str(e)
+                    
+                    # Log the failed visit
+                    self._log_visit(url, None, response_time, 0, False, error_message, attempt)
+                    
                     if self.verbose:
                         if is_transient:
-                            print(f"✗ Failed after {attempt + 1} attempts: {str(e)}")
+                            print(f"✗ Failed after {attempt + 1} attempts: {error_message}")
                         else:
-                            print(f"✗ Failed (permanent): {str(e)}")
+                            print(f"✗ Failed (permanent): {error_message}")
                     return False
         
         return False
@@ -135,6 +165,45 @@ class TrafficGenerator:
         # Default to transient for unknown errors
         return True
     
+    def _log_visit(self, url: str, status_code: Optional[int], response_time: float, bytes_received: int, success: bool, error: Optional[str], retries: int):
+        """Log a visit to file if logging is enabled"""
+        if not self.log_file:
+            return
+        
+        log_entry = {
+            'timestamp': datetime.now().isoformat(),
+            'url': url,
+            'status_code': status_code if status_code else 'N/A',
+            'response_time_ms': round(response_time * 1000, 2),
+            'bytes_received': bytes_received,
+            'success': success,
+            'error': error if error else '',
+            'retries': retries
+        }
+        
+        self.log_entries.append(log_entry)
+    
+    def _write_logs(self):
+        """Write accumulated logs to file"""
+        if not self.log_file or not self.log_entries:
+            return
+        
+        try:
+            if self.log_format == 'json':
+                with open(self.log_file, 'w') as f:
+                    json.dump(self.log_entries, f, indent=2)
+            elif self.log_format == 'csv':
+                with open(self.log_file, 'w', newline='') as f:
+                    fieldnames = ['timestamp', 'url', 'status_code', 'response_time_ms', 'bytes_received', 'success', 'error', 'retries']
+                    writer = csv.DictWriter(f, fieldnames=fieldnames)
+                    writer.writeheader()
+                    writer.writerows(self.log_entries)
+            
+            if self.verbose:
+                print(f"\nLogs written to: {self.log_file}")
+        except Exception as e:
+            print(f"Warning: Failed to write logs to {self.log_file}: {e}")
+    
     def generate_traffic(self, websites: List[str], cycles: int = 1, randomize: bool = False):
         """Generate traffic by visiting all websites"""
         total_visits = len(websites) * cycles
@@ -167,6 +236,9 @@ class TrafficGenerator:
                     if self.verbose:
                         print(f"  Waiting {delay:.1f}s...")
                     time.sleep(delay)
+        
+        # Write logs to file
+        self._write_logs()
         
         print("-" * 60)
         print(f"Traffic generation complete!")
@@ -230,6 +302,12 @@ def main():
         default=1.0,
         help='Initial delay between retries in seconds, doubles with each retry (default: 1.0)'
     )
+    parser.add_argument(
+        '--log-file',
+        type=str,
+        default=None,
+        help='Log file path for structured logging (CSV or JSON format based on extension)'
+    )
     
     args = parser.parse_args()
     
@@ -258,7 +336,8 @@ def main():
         delay_range=(args.delay_min, args.delay_max),
         timeout=args.timeout,
         max_retries=args.max_retries,
-        retry_delay=args.retry_delay
+        retry_delay=args.retry_delay,
+        log_file=args.log_file
     )
     
     # Load websites

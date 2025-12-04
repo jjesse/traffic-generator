@@ -77,9 +77,18 @@ python3 traffic.py websites.txt
 ./traffic.py websites.txt --max-retries 3 --retry-delay 2.0
 ```
 
+**Log to file** - Save structured logs for analysis (CSV or JSON):
+```bash
+# CSV format (default if no extension)
+./traffic.py websites.txt --log-file traffic-log.csv
+
+# JSON format
+./traffic.py websites.txt --log-file traffic-log.json
+```
+
 **Combined options**:
 ```bash
-./traffic.py websites.txt -v -c 10 -r --delay-min 1.5 --delay-max 4.0 --timeout 15 --max-retries 3
+./traffic.py websites.txt -v -c 10 -r --delay-min 1.5 --delay-max 4.0 --timeout 15 --max-retries 3 --log-file logs/traffic.csv
 ```
 
 ## Website List Format
@@ -119,7 +128,52 @@ optional arguments:
                         Maximum number of retries for failed requests (default: 2)
   --retry-delay RETRY_DELAY
                         Initial delay between retries in seconds, doubles with each retry (default: 1.0)
+  --log-file LOG_FILE   Log file path for structured logging (CSV or JSON format based on extension)
 ```
+
+## Log File Format
+
+When using `--log-file`, the script generates structured logs suitable for analysis and trending.
+
+### CSV Format (`--log-file traffic.csv`)
+```csv
+timestamp,url,status_code,response_time_ms,bytes_received,success,error,retries
+2025-12-04T09:36:19.849453,https://bbc.com,200,361.96,508146,True,,0
+2025-12-04T09:36:21.746607,https://cnn.com,200,228.42,5354982,True,,0
+2025-12-04T09:36:23.069266,https://reuters.com,401,300.39,771,True,,0
+```
+
+### JSON Format (`--log-file traffic.json`)
+```json
+[
+  {
+    "timestamp": "2025-12-04T09:37:02.331028",
+    "url": "https://bbc.com",
+    "status_code": 200,
+    "response_time_ms": 121.29,
+    "bytes_received": 508146,
+    "success": true,
+    "error": "",
+    "retries": 0
+  }
+]
+```
+
+**Log Fields:**
+- `timestamp` - ISO 8601 format timestamp
+- `url` - Website visited
+- `status_code` - HTTP status code (or "N/A" for connection failures)
+- `response_time_ms` - Response time in milliseconds
+- `bytes_received` - Size of response body
+- `success` - Boolean success indicator
+- `error` - Error message (empty if successful)
+- `retries` - Number of retry attempts made
+
+**Use cases:**
+- Track performance over time
+- Analyze success rates by site
+- Debug scheduled runs
+- Generate reports with spreadsheet tools or pandas
 
 ## Example Output
 

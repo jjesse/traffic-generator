@@ -23,11 +23,12 @@
    - ✔️ Exponential backoff: delay doubles with each retry attempt
    - **Implementation:** Easy in both (while loop with counter, `time.sleep()` / `Start-Sleep`)
 
-3. **Logging to File** ✅ Both
-   - Add `--log-file` option to write structured logs (CSV or JSON format)
-   - Include: timestamp, URL, status code, response time, bytes received, success/failure
-   - Useful for trend analysis and debugging scheduled runs
-   - Keep verbose terminal output separate from machine-readable logs
+3. **Logging to File** ✅ Both ✔️ **COMPLETED**
+   - ✔️ Added `--log-file` option (Python) / `-LogFile` parameter (PowerShell)
+   - ✔️ Supports CSV and JSON formats (auto-detected from file extension)
+   - ✔️ Includes: timestamp, URL, status code, response time (ms), bytes received, success/failure, error message, retry count
+   - ✔️ Logs written at end of run with summary message
+   - ✔️ Verbose terminal output remains separate from machine-readable logs
    - **Implementation:** Easy in both (CSV with native libs, JSON with `json` / `ConvertTo-Json`)
 
 4. **HTTP Status Code Handling** ✅ Both

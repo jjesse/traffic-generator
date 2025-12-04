@@ -102,9 +102,18 @@ Get-ExecutionPolicy -List
 .\traffic.ps1 -WebsitesFile websites.txt -MaxRetries 3 -RetryDelay 2.0
 ```
 
+**Log to file:**
+```powershell
+# CSV format (default if no extension)
+.\traffic.ps1 -WebsitesFile websites.txt -LogFile "traffic-log.csv"
+
+# JSON format
+.\traffic.ps1 -WebsitesFile websites.txt -LogFile "traffic-log.json"
+```
+
 **Combined options:**
 ```powershell
-.\traffic.ps1 -WebsitesFile websites.txt -VerboseOutput -Cycles 10 -Randomize -DelayMin 1.5 -DelayMax 4.0 -Timeout 15 -MaxRetries 3
+.\traffic.ps1 -WebsitesFile websites.txt -VerboseOutput -Cycles 10 -Randomize -DelayMin 1.5 -DelayMax 4.0 -Timeout 15 -MaxRetries 3 -LogFile "logs\traffic.csv"
 ```
 
 ## Parameters
@@ -120,6 +129,43 @@ Get-ExecutionPolicy -List
 | `-Timeout` | Int | No | 10 | Request timeout in seconds |
 | `-MaxRetries` | Int | No | 2 | Maximum number of retries for failed requests |
 | `-RetryDelay` | Double | No | 1.0 | Initial delay between retries (seconds), doubles each retry |
+| `-LogFile` | String | No | null | Log file path for structured logging (CSV or JSON) |
+
+## Log File Format
+
+When using `-LogFile`, the script generates structured logs suitable for analysis and trending. Log format is determined by file extension (.csv or .json).
+
+**Log Fields:**
+- `timestamp` - ISO 8601 format timestamp
+- `url` - Website visited
+- `status_code` - HTTP status code (or "N/A" for connection failures)
+- `response_time_ms` - Response time in milliseconds
+- `bytes_received` - Size of response body
+- `success` - Boolean success indicator
+- `error` - Error message (empty if successful)
+- `retries` - Number of retry attempts made
+
+**CSV Example:**
+```csv
+timestamp,url,status_code,response_time_ms,bytes_received,success,error,retries
+2025-12-04T09:36:19,https://bbc.com,200,361.96,508146,True,,0
+```
+
+**JSON Example:**
+```json
+[
+  {
+    "timestamp": "2025-12-04T09:37:02",
+    "url": "https://bbc.com",
+    "status_code": 200,
+    "response_time_ms": 121.29,
+    "bytes_received": 508146,
+    "success": true,
+    "error": "",
+    "retries": 0
+  }
+]
+```
 
 ## PowerShell-Specific Features
 
