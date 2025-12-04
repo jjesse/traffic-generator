@@ -31,11 +31,12 @@
    - ✔️ Verbose terminal output remains separate from machine-readable logs
    - **Implementation:** Easy in both (CSV with native libs, JSON with `json` / `ConvertTo-Json`)
 
-4. **HTTP Status Code Handling** ✅ Both
-   - Currently only treats 200 as success
-   - Add `--accept-codes` option to specify acceptable status codes (e.g., 200,301,302)
-   - Better handling of redirects - log final destination URL
-   - Distinguish between client errors (4xx) and server errors (5xx) in statistics
+4. **HTTP Status Code Handling** ✅ Both ✔️ **COMPLETED**
+   - ✔️ Added `--accept-codes` option to specify acceptable status codes (e.g., 200,301,302)
+   - ✔️ Logs final destination URL after redirects (new `final_url` field in logs)
+   - ✔️ Distinguishes between client errors (4xx) and server errors (5xx) in statistics
+   - ✔️ Verbose output shows redirect information and which codes are accepted
+   - ✔️ Both Python and PowerShell versions support custom status code lists
    - **Implementation:** Easy in both (check `response.status_code` / `$response.StatusCode`)
 
 ### Testing & Quality

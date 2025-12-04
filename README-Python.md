@@ -10,7 +10,11 @@ Python implementation of the traffic generator. Cross-platform script that gener
 - 🔄 Support for multiple cycles through the website list
 - 🎲 Optional randomization of visit order
 - ⏱️ Configurable delays between requests
-- 📊 Detailed statistics and success/failure tracking
+- 🔁 Automatic retry logic with exponential backoff
+- ✅ Configurable HTTP status code acceptance (e.g., accept 200, 301, 302)
+- 🔗 Redirect tracking - logs final destination URLs
+- 📊 Detailed statistics with 4xx/5xx error breakdown
+- 📝 Structured logging to CSV or JSON formats
 - 🔍 Verbose mode for debugging
 
 ## Installation
@@ -86,9 +90,21 @@ python3 traffic.py websites.txt
 ./traffic.py websites.txt --log-file traffic-log.json
 ```
 
+**Accept specific status codes** - Consider redirects (3xx) and other codes as success:
+```bash
+# Accept 200, 301, and 302 as successful responses
+./traffic.py websites.txt --accept-codes "200,301,302"
+
+# Accept any 2xx or 3xx status code
+./traffic.py websites.txt --accept-codes "200,201,202,204,301,302,303,307,308"
+
+# Useful for sites that always redirect
+./traffic.py websites.txt -v --accept-codes "200,301,302,307" --log-file redirects.csv
+```
+
 **Combined options**:
 ```bash
-./traffic.py websites.txt -v -c 10 -r --delay-min 1.5 --delay-max 4.0 --timeout 15 --max-retries 3 --log-file logs/traffic.csv
+./traffic.py websites.txt -v -c 10 -r --delay-min 1.5 --delay-max 4.0 --timeout 15 --max-retries 3 --accept-codes "200,301,302" --log-file logs/traffic.csv
 ```
 
 ## Website List Format
@@ -111,6 +127,7 @@ stackoverflow.com
 usage: traffic.py [-h] [-v] [-c CYCLES] [-r] [--delay-min DELAY_MIN] 
                   [--delay-max DELAY_MAX] [--timeout TIMEOUT]
                   [--max-retries MAX_RETRIES] [--retry-delay RETRY_DELAY]
+                  [--log-file LOG_FILE] [--accept-codes ACCEPT_CODES]
                   websites_file
 
 positional arguments:
@@ -129,6 +146,9 @@ optional arguments:
   --retry-delay RETRY_DELAY
                         Initial delay between retries in seconds, doubles with each retry (default: 1.0)
   --log-file LOG_FILE   Log file path for structured logging (CSV or JSON format based on extension)
+  --accept-codes ACCEPT_CODES
+                        Comma-separated list of acceptable HTTP status codes (default: 200)
+                        Example: 200,301,302
 ```
 
 ## Log File Format
@@ -137,21 +157,22 @@ When using `--log-file`, the script generates structured logs suitable for analy
 
 ### CSV Format (`--log-file traffic.csv`)
 ```csv
-timestamp,url,status_code,response_time_ms,bytes_received,success,error,retries
-2025-12-04T09:36:19.849453,https://bbc.com,200,361.96,508146,True,,0
-2025-12-04T09:36:21.746607,https://cnn.com,200,228.42,5354982,True,,0
-2025-12-04T09:36:23.069266,https://reuters.com,401,300.39,771,True,,0
+timestamp,url,final_url,status_code,response_time_ms,bytes_received,success,error,retries
+2025-12-04T10:00:33.772771,https://bbc.com,https://www.bbc.com/,200,467.99,507978,True,,0
+2025-12-04T10:00:35.828013,https://cnn.com,https://www.cnn.com/,200,230.57,5354522,True,,0
+2025-12-04T10:00:37.345682,https://reuters.com,https://www.reuters.com/,401,288.2,771,False,,0
 ```
 
 ### JSON Format (`--log-file traffic.json`)
 ```json
 [
   {
-    "timestamp": "2025-12-04T09:37:02.331028",
+    "timestamp": "2025-12-04T10:00:33.772771",
     "url": "https://bbc.com",
+    "final_url": "https://www.bbc.com/",
     "status_code": 200,
-    "response_time_ms": 121.29,
-    "bytes_received": 508146,
+    "response_time_ms": 467.99,
+    "bytes_received": 507978,
     "success": true,
     "error": "",
     "retries": 0
@@ -161,7 +182,8 @@ timestamp,url,status_code,response_time_ms,bytes_received,success,error,retries
 
 **Log Fields:**
 - `timestamp` - ISO 8601 format timestamp
-- `url` - Website visited
+- `url` - Original URL requested
+- `final_url` - Final URL after redirects (same as url if no redirect)
 - `status_code` - HTTP status code (or "N/A" for connection failures)
 - `response_time_ms` - Response time in milliseconds
 - `bytes_received` - Size of response body
@@ -177,21 +199,50 @@ timestamp,url,status_code,response_time_ms,bytes_received,success,error,retries
 
 ## Example Output
 
+### Default Mode (200 Only)
 ```
 Starting traffic generation...
 Websites: 9
 Cycles: 1
 Total visits: 9
+Accepted status codes: [200]
 ------------------------------------------------------------
-Visiting: https://bbc.com... ✓ Success (234567 bytes)
+Visiting: https://bbc.com... ✓ Success (234567 bytes) -> https://www.bbc.com/
   Waiting 2.3s...
-Visiting: https://cnn.com... ✓ Success (456789 bytes)
+Visiting: https://cnn.com... ✓ Success (456789 bytes) -> https://www.cnn.com/
   Waiting 1.7s...
 ...
 ------------------------------------------------------------
 Traffic generation complete!
 ✓ Successful: 8
 ✗ Failed: 1
+  - Client errors (4xx): 1
+  - Server errors (5xx): 0
+  - Network errors: 0
+Success rate: 88.9%
+```
+
+### With Accept Codes (200, 301, 302)
+When accepting redirects as successful:
+```
+Starting traffic generation...
+Websites: 9
+Cycles: 1
+Total visits: 9
+Accepted status codes: [200, 301, 302]
+------------------------------------------------------------
+Visiting: https://bbc.com... ✓ Success (507978 bytes) -> https://www.bbc.com/
+  Waiting 1.8s...
+Visiting: https://reuters.com... ⚠ Status 401 (not in accepted codes: [200, 301, 302])
+  Waiting 2.0s...
+...
+------------------------------------------------------------
+Traffic generation complete!
+✓ Successful: 8
+✗ Failed: 1
+  - Client errors (4xx): 1
+  - Server errors (5xx): 0
+  - Network errors: 0
 Success rate: 88.9%
 ```
 

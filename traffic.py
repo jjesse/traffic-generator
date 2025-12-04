@@ -25,13 +25,14 @@ except ImportError:
 class TrafficGenerator:
     """Generate web traffic by visiting a list of websites"""
     
-    def __init__(self, verbose: bool = False, delay_range: tuple = (1, 3), timeout: int = 10, max_retries: int = 2, retry_delay: float = 1.0, log_file: Optional[str] = None):
+    def __init__(self, verbose: bool = False, delay_range: tuple = (1, 3), timeout: int = 10, max_retries: int = 2, retry_delay: float = 1.0, log_file: Optional[str] = None, accept_codes: List[int] = None):
         self.verbose = verbose
         self.delay_range = delay_range
         self.timeout = timeout
         self.max_retries = max_retries
         self.retry_delay = retry_delay
         self.log_file = log_file
+        self.accept_codes = accept_codes if accept_codes else [200]
         self.log_format = None
         self.log_entries = []
         
@@ -72,8 +73,8 @@ class TrafficGenerator:
             print(f"Error reading file: {e}")
             sys.exit(1)
     
-    def visit_website(self, url: str) -> bool:
-        """Visit a single website with retry logic and return success status"""
+    def visit_website(self, url: str) -> Dict[str, Any]:
+        """Visit a single website with retry logic and return detailed status"""
         attempt = 0
         start_time = time.time()
         
@@ -89,18 +90,26 @@ class TrafficGenerator:
                 response_time = time.time() - start_time
                 bytes_received = len(response.content)
                 
-                # Log the visit
-                self._log_visit(url, response.status_code, response_time, bytes_received, True, None, attempt)
+                # Get final URL after redirects
+                final_url = response.url if response.url != url else None
                 
-                if response.status_code == 200:
+                # Check if status code is acceptable
+                is_success = response.status_code in self.accept_codes
+                
+                # Log the visit
+                self._log_visit(url, response.status_code, response_time, bytes_received, is_success, None, attempt, final_url)
+                
+                if is_success:
                     if self.verbose:
-                        print(f"✓ Success ({bytes_received} bytes)")
-                    return True
+                        redirect_info = f" -> {final_url}" if final_url else ""
+                        print(f"✓ Success ({bytes_received} bytes){redirect_info}")
+                    return {'success': True, 'status_code': response.status_code}
                 else:
                     if self.verbose:
-                        print(f"⚠ Status {response.status_code}")
-                    # Non-200 status codes are permanent failures, don't retry
-                    return False
+                        print(f"⚠ Status {response.status_code} (not in accepted codes: {self.accept_codes})")
+                    # Non-accepted status codes are permanent failures, don't retry
+                    error_type = 'client_error' if 400 <= response.status_code < 500 else 'server_error' if 500 <= response.status_code < 600 else 'other'
+                    return {'success': False, 'status_code': response.status_code, 'error_type': error_type}
                     
             except RequestException as e:
                 # Distinguish between transient and permanent failures
@@ -127,9 +136,9 @@ class TrafficGenerator:
                             print(f"✗ Failed after {attempt + 1} attempts: {error_message}")
                         else:
                             print(f"✗ Failed (permanent): {error_message}")
-                    return False
+                    return {'success': False, 'error_type': 'network_error', 'error_message': error_message}
         
-        return False
+        return {'success': False, 'error_type': 'network_error'}
     
     def _is_transient_error(self, exception: RequestException) -> bool:
         """Determine if an error is transient (should retry) or permanent (should skip)"""
@@ -165,7 +174,7 @@ class TrafficGenerator:
         # Default to transient for unknown errors
         return True
     
-    def _log_visit(self, url: str, status_code: Optional[int], response_time: float, bytes_received: int, success: bool, error: Optional[str], retries: int):
+    def _log_visit(self, url: str, status_code: Optional[int], response_time: float, bytes_received: int, success: bool, error: Optional[str], retries: int, final_url: Optional[str] = None):
         """Log a visit to file if logging is enabled"""
         if not self.log_file:
             return
@@ -173,6 +182,7 @@ class TrafficGenerator:
         log_entry = {
             'timestamp': datetime.now().isoformat(),
             'url': url,
+            'final_url': final_url if final_url else url,
             'status_code': status_code if status_code else 'N/A',
             'response_time_ms': round(response_time * 1000, 2),
             'bytes_received': bytes_received,
@@ -194,7 +204,7 @@ class TrafficGenerator:
                     json.dump(self.log_entries, f, indent=2)
             elif self.log_format == 'csv':
                 with open(self.log_file, 'w', newline='') as f:
-                    fieldnames = ['timestamp', 'url', 'status_code', 'response_time_ms', 'bytes_received', 'success', 'error', 'retries']
+                    fieldnames = ['timestamp', 'url', 'final_url', 'status_code', 'response_time_ms', 'bytes_received', 'success', 'error', 'retries']
                     writer = csv.DictWriter(f, fieldnames=fieldnames)
                     writer.writeheader()
                     writer.writerows(self.log_entries)
@@ -209,11 +219,15 @@ class TrafficGenerator:
         total_visits = len(websites) * cycles
         successful = 0
         failed = 0
+        client_errors = 0  # 4xx errors
+        server_errors = 0  # 5xx errors
+        network_errors = 0  # Connection/timeout errors
         
         print(f"Starting traffic generation...")
         print(f"Websites: {len(websites)}")
         print(f"Cycles: {cycles}")
         print(f"Total visits: {total_visits}")
+        print(f"Accepted status codes: {self.accept_codes}")
         print("-" * 60)
         
         for cycle in range(cycles):
@@ -225,10 +239,19 @@ class TrafficGenerator:
                 random.shuffle(sites_to_visit)
             
             for url in sites_to_visit:
-                if self.visit_website(url):
+                result = self.visit_website(url)
+                if result['success']:
                     successful += 1
                 else:
                     failed += 1
+                    # Track error types for statistics
+                    error_type = result.get('error_type', 'other')
+                    if error_type == 'client_error':
+                        client_errors += 1
+                    elif error_type == 'server_error':
+                        server_errors += 1
+                    elif error_type == 'network_error':
+                        network_errors += 1
                 
                 # Random delay between requests
                 if url != sites_to_visit[-1] or cycle < cycles - 1:
@@ -244,6 +267,10 @@ class TrafficGenerator:
         print(f"Traffic generation complete!")
         print(f"✓ Successful: {successful}")
         print(f"✗ Failed: {failed}")
+        if failed > 0:
+            print(f"  - Client errors (4xx): {client_errors}")
+            print(f"  - Server errors (5xx): {server_errors}")
+            print(f"  - Network errors: {network_errors}")
         print(f"Success rate: {(successful/total_visits*100):.1f}%")
 
 
@@ -308,6 +335,12 @@ def main():
         default=None,
         help='Log file path for structured logging (CSV or JSON format based on extension)'
     )
+    parser.add_argument(
+        '--accept-codes',
+        type=str,
+        default='200',
+        help='Comma-separated list of acceptable HTTP status codes (default: 200). Example: 200,301,302'
+    )
     
     args = parser.parse_args()
     
@@ -330,6 +363,17 @@ def main():
         print("Error: Retry delay must be greater than 0")
         sys.exit(1)
     
+    # Parse accept codes
+    try:
+        accept_codes = [int(code.strip()) for code in args.accept_codes.split(',')]
+        for code in accept_codes:
+            if code < 100 or code >= 600:
+                print(f"Error: Invalid HTTP status code: {code}")
+                sys.exit(1)
+    except ValueError:
+        print("Error: Invalid accept-codes format. Use comma-separated integers (e.g., 200,301,302)")
+        sys.exit(1)
+    
     # Create traffic generator
     generator = TrafficGenerator(
         verbose=args.verbose,
@@ -337,7 +381,8 @@ def main():
         timeout=args.timeout,
         max_retries=args.max_retries,
         retry_delay=args.retry_delay,
-        log_file=args.log_file
+        log_file=args.log_file,
+        accept_codes=accept_codes
     )
     
     # Load websites

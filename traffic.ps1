@@ -36,6 +36,9 @@
 .PARAMETER LogFile
     Log file path for structured logging (CSV or JSON format based on extension)
 
+.PARAMETER AcceptCodes
+    Comma-separated list of acceptable HTTP status codes (default: 200). Example: 200,301,302
+
 .EXAMPLE
     .\traffic.ps1 -WebsitesFile websites.txt
 
@@ -47,6 +50,9 @@
 
 .EXAMPLE
     .\traffic.ps1 -WebsitesFile websites.txt -LogFile "traffic-log.csv"
+
+.EXAMPLE
+    .\traffic.ps1 -WebsitesFile websites.txt -AcceptCodes "200,301,302"
 #>
 
 [CmdletBinding()]
@@ -79,7 +85,10 @@ param(
     [double]$RetryDelay = 1.0,
     
     [Parameter(Mandatory=$false)]
-    [string]$LogFile = $null
+    [string]$LogFile = $null,
+    
+    [Parameter(Mandatory=$false)]
+    [string]$AcceptCodes = "200"
 )
 
 # Class to manage traffic generation
@@ -92,11 +101,15 @@ class TrafficGenerator {
     [double]$RetryDelay
     [string]$LogFile
     [string]$LogFormat
+    [int[]]$AcceptCodes
     [System.Collections.ArrayList]$LogEntries
     [int]$Successful
     [int]$Failed
+    [int]$ClientErrors
+    [int]$ServerErrors
+    [int]$NetworkErrors
     
-    TrafficGenerator([bool]$verbose, [double]$minDelay, [double]$maxDelay, [int]$timeout, [int]$maxRetries, [double]$retryDelay, [string]$logFile) {
+    TrafficGenerator([bool]$verbose, [double]$minDelay, [double]$maxDelay, [int]$timeout, [int]$maxRetries, [double]$retryDelay, [string]$logFile, [int[]]$acceptCodes) {
         $this.VerboseMode = $verbose
         $this.MinDelay = $minDelay
         $this.MaxDelay = $maxDelay
@@ -104,9 +117,13 @@ class TrafficGenerator {
         $this.MaxRetries = $maxRetries
         $this.RetryDelay = $retryDelay
         $this.LogFile = $logFile
+        $this.AcceptCodes = $acceptCodes
         $this.LogEntries = [System.Collections.ArrayList]::new()
         $this.Successful = 0
         $this.Failed = 0
+        $this.ClientErrors = 0
+        $this.ServerErrors = 0
+        $this.NetworkErrors = 0
         
         # Determine log format from file extension
         if ($logFile) {
@@ -153,7 +170,7 @@ class TrafficGenerator {
         }
     }
     
-    [bool] VisitWebsite([string]$url) {
+    [hashtable] VisitWebsite([string]$url) {
         $attempt = 0
         $startTime = Get-Date
         
@@ -173,23 +190,31 @@ class TrafficGenerator {
                 $responseTime = ((Get-Date) - $startTime).TotalMilliseconds
                 $bytesReceived = $response.Content.Length
                 
-                # Log the visit
-                $this.LogVisit($url, $response.StatusCode, $responseTime, $bytesReceived, $true, $null, $attempt)
+                # Get final URL after redirects
+                $finalUrl = if ($response.BaseResponse.ResponseUri.AbsoluteUri -ne $url) { $response.BaseResponse.ResponseUri.AbsoluteUri } else { $null }
                 
-                if ($response.StatusCode -eq 200) {
+                # Check if status code is acceptable
+                $isSuccess = $this.AcceptCodes -contains $response.StatusCode
+                
+                # Log the visit
+                $this.LogVisit($url, $response.StatusCode, $responseTime, $bytesReceived, $isSuccess, $null, $attempt, $finalUrl)
+                
+                if ($isSuccess) {
                     if ($this.VerboseMode) {
-                        Write-Host " `u{2713} Success ($bytesReceived bytes)" -ForegroundColor Green
+                        $redirectInfo = if ($finalUrl) { " -> $finalUrl" } else { "" }
+                        Write-Host " `u{2713} Success ($bytesReceived bytes)$redirectInfo" -ForegroundColor Green
                     }
                     $this.Successful++
-                    return $true
+                    return @{ success = $true; status_code = $response.StatusCode }
                 }
                 else {
                     if ($this.VerboseMode) {
-                        Write-Host " `u{26A0} Status $($response.StatusCode)" -ForegroundColor Yellow
+                        Write-Host " `u{26A0} Status $($response.StatusCode) (not in accepted codes: $($this.AcceptCodes -join ','))" -ForegroundColor Yellow
                     }
-                    # Non-200 status codes are permanent failures, don't retry
+                    # Non-accepted status codes are permanent failures, don't retry
                     $this.Failed++
-                    return $false
+                    $errorType = if ($response.StatusCode -ge 400 -and $response.StatusCode -lt 500) { 'client_error' } elseif ($response.StatusCode -ge 500 -and $response.StatusCode -lt 600) { 'server_error' } else { 'other' }
+                    return @{ success = $false; status_code = $response.StatusCode; error_type = $errorType }
                 }
             }
             catch {
@@ -212,7 +237,7 @@ class TrafficGenerator {
                     $errorMessage = $_.Exception.Message
                     
                     # Log the failed visit
-                    $this.LogVisit($url, $null, $responseTime, 0, $false, $errorMessage, $attempt)
+                    $this.LogVisit($url, $null, $responseTime, 0, $false, $errorMessage, $attempt, $null)
                     
                     if ($this.VerboseMode) {
                         if ($isTransient) {
@@ -223,16 +248,16 @@ class TrafficGenerator {
                         }
                     }
                     $this.Failed++
-                    return $false
+                    return @{ success = $false; error_type = 'network_error'; error_message = $errorMessage }
                 }
             }
         }
         
         $this.Failed++
-        return $false
+        return @{ success = $false; error_type = 'network_error' }
     }
     
-    [void] LogVisit([string]$url, $statusCode, [double]$responseTimeMs, [int]$bytesReceived, [bool]$success, [string]$error, [int]$retries) {
+    [void] LogVisit([string]$url, $statusCode, [double]$responseTimeMs, [int]$bytesReceived, [bool]$success, [string]$error, [int]$retries, [string]$finalUrl) {
         if (-not $this.LogFile) {
             return
         }
@@ -240,6 +265,7 @@ class TrafficGenerator {
         $logEntry = [PSCustomObject]@{
             timestamp = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ss.fffK")
             url = $url
+            final_url = if ($finalUrl) { $finalUrl } else { $url }
             status_code = if ($statusCode) { $statusCode } else { "N/A" }
             response_time_ms = [math]::Round($responseTimeMs, 2)
             bytes_received = $bytesReceived
@@ -331,6 +357,7 @@ class TrafficGenerator {
         Write-Host "Websites: $($websites.Count)"
         Write-Host "Cycles: $cycles"
         Write-Host "Total visits: $totalVisits"
+        Write-Host "Accepted status codes: $($this.AcceptCodes -join ',')"
         Write-Host ("-" * 60)
         
         for ($cycle = 0; $cycle -lt $cycles; $cycle++) {
@@ -345,7 +372,21 @@ class TrafficGenerator {
             
             for ($i = 0; $i -lt $sitesToVisit.Count; $i++) {
                 $url = $sitesToVisit[$i]
-                [void]$this.VisitWebsite($url)
+                $result = $this.VisitWebsite($url)
+                
+                # Track error types for statistics
+                if (-not $result.success) {
+                    $errorType = $result.error_type
+                    if ($errorType -eq 'client_error') {
+                        $this.ClientErrors++
+                    }
+                    elseif ($errorType -eq 'server_error') {
+                        $this.ServerErrors++
+                    }
+                    elseif ($errorType -eq 'network_error') {
+                        $this.NetworkErrors++
+                    }
+                }
                 
                 # Random delay between requests
                 $isLastInCycle = ($i -eq ($sitesToVisit.Count - 1))
@@ -368,6 +409,11 @@ class TrafficGenerator {
         Write-Host "Traffic generation complete!" -ForegroundColor Cyan
         Write-Host "`u{2713} Successful: $($this.Successful)" -ForegroundColor Green
         Write-Host "`u{2717} Failed: $($this.Failed)" -ForegroundColor Red
+        if ($this.Failed -gt 0) {
+            Write-Host "  - Client errors (4xx): $($this.ClientErrors)"
+            Write-Host "  - Server errors (5xx): $($this.ServerErrors)"
+            Write-Host "  - Network errors: $($this.NetworkErrors)"
+        }
         
         $successRate = if ($totalVisits -gt 0) { ($this.Successful / $totalVisits) * 100 } else { 0 }
         Write-Host "Success rate: $([math]::Round($successRate, 1))%"
@@ -399,8 +445,23 @@ function Main {
         exit 1
     }
     
+    # Parse accept codes
+    try {
+        $acceptCodesArray = $AcceptCodes.Split(',') | ForEach-Object { [int]$_.Trim() }
+        foreach ($code in $acceptCodesArray) {
+            if ($code -lt 100 -or $code -ge 600) {
+                Write-Error "Error: Invalid HTTP status code: $code"
+                exit 1
+            }
+        }
+    }
+    catch {
+        Write-Error "Error: Invalid accept-codes format. Use comma-separated integers (e.g., 200,301,302)"
+        exit 1
+    }
+    
     # Create traffic generator
-    $generator = [TrafficGenerator]::new($VerboseOutput, $DelayMin, $DelayMax, $Timeout, $MaxRetries, $RetryDelay, $LogFile)
+    $generator = [TrafficGenerator]::new($VerboseOutput, $DelayMin, $DelayMax, $Timeout, $MaxRetries, $RetryDelay, $LogFile, $acceptCodesArray)
     
     # Load websites
     $websites = $generator.LoadWebsites($WebsitesFile)

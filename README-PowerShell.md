@@ -2,6 +2,19 @@
 
 PowerShell implementation of the traffic generator for Windows users. Generates web traffic by visiting websites from a list.
 
+## Features
+
+- 📋 Load websites from a text file
+- 🔄 Support for multiple cycles through the website list
+- 🎲 Optional randomization of visit order
+- ⏱️ Configurable delays between requests
+- 🔁 Automatic retry logic with exponential backoff
+- ✅ Configurable HTTP status code acceptance (e.g., accept 200, 301, 302)
+- 🔗 Redirect tracking - logs final destination URLs
+- 📊 Detailed statistics with 4xx/5xx error breakdown
+- 📝 Structured logging to CSV or JSON formats
+- 🔍 Verbose mode for debugging
+
 ## Prerequisites
 
 - **PowerShell 5.1+** (included in Windows 10/11)
@@ -111,9 +124,21 @@ Get-ExecutionPolicy -List
 .\traffic.ps1 -WebsitesFile websites.txt -LogFile "traffic-log.json"
 ```
 
+**Accept specific status codes:**
+```powershell
+# Accept 200, 301, and 302 as successful responses
+.\traffic.ps1 -WebsitesFile websites.txt -AcceptCodes "200,301,302"
+
+# Accept any 2xx or 3xx status code
+.\traffic.ps1 -WebsitesFile websites.txt -AcceptCodes "200,201,202,204,301,302,303,307,308"
+
+# Useful for sites that always redirect
+.\traffic.ps1 -WebsitesFile websites.txt -VerboseOutput -AcceptCodes "200,301,302,307" -LogFile "redirects.csv"
+```
+
 **Combined options:**
 ```powershell
-.\traffic.ps1 -WebsitesFile websites.txt -VerboseOutput -Cycles 10 -Randomize -DelayMin 1.5 -DelayMax 4.0 -Timeout 15 -MaxRetries 3 -LogFile "logs\traffic.csv"
+.\traffic.ps1 -WebsitesFile websites.txt -VerboseOutput -Cycles 10 -Randomize -DelayMin 1.5 -DelayMax 4.0 -Timeout 15 -MaxRetries 3 -AcceptCodes "200,301,302" -LogFile "logs\traffic.csv"
 ```
 
 ## Parameters
@@ -130,6 +155,7 @@ Get-ExecutionPolicy -List
 | `-MaxRetries` | Int | No | 2 | Maximum number of retries for failed requests |
 | `-RetryDelay` | Double | No | 1.0 | Initial delay between retries (seconds), doubles each retry |
 | `-LogFile` | String | No | null | Log file path for structured logging (CSV or JSON) |
+| `-AcceptCodes` | String | No | "200" | Comma-separated list of acceptable HTTP status codes (e.g., "200,301,302") |
 
 ## Log File Format
 
@@ -137,7 +163,8 @@ When using `-LogFile`, the script generates structured logs suitable for analysi
 
 **Log Fields:**
 - `timestamp` - ISO 8601 format timestamp
-- `url` - Website visited
+- `url` - Original URL requested
+- `final_url` - Final URL after redirects (same as url if no redirect)
 - `status_code` - HTTP status code (or "N/A" for connection failures)
 - `response_time_ms` - Response time in milliseconds
 - `bytes_received` - Size of response body
@@ -147,19 +174,20 @@ When using `-LogFile`, the script generates structured logs suitable for analysi
 
 **CSV Example:**
 ```csv
-timestamp,url,status_code,response_time_ms,bytes_received,success,error,retries
-2025-12-04T09:36:19,https://bbc.com,200,361.96,508146,True,,0
+timestamp,url,final_url,status_code,response_time_ms,bytes_received,success,error,retries
+2025-12-04T10:00:33,https://bbc.com,https://www.bbc.com/,200,467.99,507978,True,,0
 ```
 
 **JSON Example:**
 ```json
 [
   {
-    "timestamp": "2025-12-04T09:37:02",
+    "timestamp": "2025-12-04T10:00:33",
     "url": "https://bbc.com",
+    "final_url": "https://www.bbc.com/",
     "status_code": 200,
-    "response_time_ms": 121.29,
-    "bytes_received": 508146,
+    "response_time_ms": 467.99,
+    "bytes_received": 507978,
     "success": true,
     "error": "",
     "retries": 0
