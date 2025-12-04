@@ -11,17 +11,17 @@ Dual-implementation web traffic generator (Python + PowerShell) that visits webs
 - **User-Agent spoofing**: Mimics Chrome browser to avoid basic bot detection
 
 ## Key Components (Python)
-- `TrafficGenerator` class: Core logic for loading URLs, visiting sites, tracking statistics
+- `TrafficGenerator` class: Core logic for loading URLs, visiting sites, tracking statistics (8 parameters including accept_codes)
 - `load_websites()`: Parses text file, auto-prefixes URLs with https:// if missing, filters comments
-- `visit_website()`: Makes GET request with 10s timeout, handles redirects, returns bool success
-- `generate_traffic()`: Main loop supporting multiple cycles, randomization, delays between visits
-- CLI uses `argparse` with sensible defaults (1 cycle, 1-3s delays, no randomization)
+- `visit_website()`: Makes GET request with configurable timeout, handles redirects, returns dict with detailed status
+- `generate_traffic()`: Main loop supporting multiple cycles, randomization, delays, tracks error types (4xx/5xx/network)
+- CLI uses `argparse` with sensible defaults (1 cycle, 1-3s delays, no randomization, accept 200 only)
 
 ## Key Components (PowerShell)
-- `[TrafficGenerator]` class: PowerShell class matching Python functionality
-- Methods mirror Python version: `LoadWebsites()`, `VisitWebsite()`, `GenerateTraffic()`
+- `[TrafficGenerator]` class: PowerShell class matching Python functionality (includes AcceptCodes array, error counters)
+- Methods mirror Python version: `LoadWebsites()`, `VisitWebsite()` (returns hashtable), `GenerateTraffic()`
 - Uses `Invoke-WebRequest` instead of requests library (no external dependencies)
-- CLI uses PowerShell parameters: `-WebsitesFile`, `-VerboseOutput`, `-Cycles`, `-Randomize`, `-DelayMin`, `-DelayMax`
+- CLI uses PowerShell parameters: `-WebsitesFile`, `-VerboseOutput`, `-Cycles`, `-Randomize`, `-DelayMin`, `-DelayMax`, `-AcceptCodes`
 
 ## Running the Tool
 
@@ -31,7 +31,10 @@ Dual-implementation web traffic generator (Python + PowerShell) that visits webs
 python3 traffic.py websites.txt -v               # Verbose mode (show each visit)
 ./traffic.py websites.txt -c 5 -r                # 5 cycles, randomized order
 ./traffic.py websites.txt --delay-min 3 --delay-max 7  # Custom delays
-./traffic.py websites.txt --timeout 15                # Custom timeout (default: 10s)
+./traffic.py websites.txt --timeout 15           # Custom timeout (default: 10s)
+./traffic.py websites.txt --accept-codes "200,301,302"  # Accept redirects as success
+./traffic.py websites.txt --max-retries 3 --retry-delay 2.0  # Retry failed requests
+./traffic.py websites.txt --log-file traffic.csv # Log to CSV or JSON
 ```
 
 ### PowerShell version
@@ -40,6 +43,9 @@ python3 traffic.py websites.txt -v               # Verbose mode (show each visit
 .\traffic.ps1 -WebsitesFile websites.txt -VerboseOutput -Cycles 5 -Randomize
 .\traffic.ps1 -WebsitesFile websites.txt -DelayMin 3.0 -DelayMax 7.0
 .\traffic.ps1 -WebsitesFile websites.txt -Timeout 15  # Custom timeout (default: 10s)
+.\traffic.ps1 -WebsitesFile websites.txt -AcceptCodes "200,301,302"  # Accept redirects
+.\traffic.ps1 -WebsitesFile websites.txt -MaxRetries 3 -RetryDelay 2.0  # Retry logic
+.\traffic.ps1 -WebsitesFile websites.txt -LogFile "traffic.csv"  # Structured logging
 ```
 
 ### Setup
@@ -106,7 +112,7 @@ When adding features, maintain dual implementation parity:
 - **Custom headers per site**: Extend website file parser to support JSON/CSV format with per-URL headers
 - **Selenium integration**: For JS-heavy sites, requires browser driver (breaks single-file design)
 - **Proxy support**: Add to session initialization, needs CLI argument
-- **Response validation**: Currently only checks status 200, could add content checks
+- **Response validation**: Can now accept custom status codes via --accept-codes/AcceptCodes, could add content checks
 
 ## Documentation Structure
 - `README.md`: High-level overview, choose Python vs PowerShell
