@@ -41,8 +41,10 @@ https://www.presstv.ir/
 
 # Russian Websites
 yandex.ru
-http://sputniknews.com/
-http://tass.com/interfax.ru
+rt.com
+sputniknews.com
+tass.com
+ria.ru
 iz.ru
 kp.ru
 gazeta.ru
