@@ -18,6 +18,31 @@ bing.com
 duckduckgo.com
 
 # Social Media (Note: Some sites may have rate limiting)
-# twitter.com
-# reddit.com
-# linkedin.com
+twitter.com
+reddit.com
+linkedin.com
+digg.com
+youtube.com
+
+# Korean Websites
+http://www.rodong.rep.kp/en/
+http://naenara.com.kp/
+http://portal.net.kp/
+http://naenara.com.kp/
+http://koredufund.org.kp/
+http://kcna.kp/kp
+http://friend.com.kp/
+
+# Iranian Websites
+https://www.iranintl.com/en
+https://en.irna.ir/
+https://president.ir/en
+https://www.presstv.ir/
+
+
+
+# JesseFamily Websites
+sun.jessefamily.local
+juptier.jessefamily.local
+saturn.jessefamily.local
+
