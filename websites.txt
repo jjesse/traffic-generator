@@ -38,6 +38,6 @@ youtube.com
 
 # JesseFamily Websites
 sun.jessefamily.local [insecure]
-juptier.jessefamily.local [insecure]
+jupiter.jessefamily.local [insecure]
 saturn.jessefamily.local [insecure]
 milkyway.jessefamily.local [insecure]
