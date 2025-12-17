@@ -17,6 +17,8 @@ from urllib.parse import urlparse
 try:
     import requests
     from requests.exceptions import RequestException
+    import urllib3
+    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 except ImportError:
     print("Error: 'requests' library not found. Install it with: pip install requests")
     sys.exit(1)
@@ -52,18 +54,33 @@ class TrafficGenerator:
             'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
         })
         
-    def load_websites(self, filepath: str) -> List[str]:
-        """Load website URLs from a text file"""
+    def load_websites(self, filepath: str) -> List[tuple]:
+        """Load website URLs from a text file
+        
+        Returns list of tuples: (url, verify_ssl)
+        URLs can be marked with [insecure] flag to skip SSL verification:
+        example.com [insecure]
+        """
         try:
             with open(filepath, 'r') as f:
                 websites = [line.strip() for line in f if line.strip() and not line.startswith('#')]
             
-            # Validate and normalize URLs
+            # Validate and normalize URLs, check for [insecure] flag
             normalized = []
-            for url in websites:
+            for line in websites:
+                verify_ssl = True
+                url = line
+                
+                # Check for [insecure] flag
+                if '[insecure]' in line.lower():
+                    url = line.lower().replace('[insecure]', '').strip()
+                    verify_ssl = False
+                
+                # Normalize URL
                 if not url.startswith(('http://', 'https://')):
                     url = 'https://' + url
-                normalized.append(url)
+                
+                normalized.append((url, verify_ssl))
             
             return normalized
         except FileNotFoundError:
@@ -73,8 +90,13 @@ class TrafficGenerator:
             print(f"Error reading file: {e}")
             sys.exit(1)
     
-    def visit_website(self, url: str) -> Dict[str, Any]:
-        """Visit a single website with retry logic and return detailed status"""
+    def visit_website(self, url: str, verify_ssl: bool = True) -> Dict[str, Any]:
+        """Visit a single website with retry logic and return detailed status
+        
+        Args:
+            url: Website URL to visit
+            verify_ssl: Whether to verify SSL certificates (False for self-signed certs)
+        """
         attempt = 0
         start_time = time.time()
         
@@ -86,7 +108,7 @@ class TrafficGenerator:
                     else:
                         print(f"Visiting: {url}...", end=' ')
                 
-                response = self.session.get(url, timeout=self.timeout, allow_redirects=True)
+                response = self.session.get(url, timeout=self.timeout, allow_redirects=True, verify=verify_ssl)
                 response_time = time.time() - start_time
                 bytes_received = len(response.content)
                 
@@ -238,8 +260,9 @@ class TrafficGenerator:
             if randomize:
                 random.shuffle(sites_to_visit)
             
-            for url in sites_to_visit:
-                result = self.visit_website(url)
+            for url_data in sites_to_visit:
+                url, verify_ssl = url_data
+                result = self.visit_website(url, verify_ssl)
                 if result['success']:
                     successful += 1
                 else:
@@ -254,7 +277,7 @@ class TrafficGenerator:
                         network_errors += 1
                 
                 # Random delay between requests
-                if url != sites_to_visit[-1] or cycle < cycles - 1:
+                if url_data != sites_to_visit[-1] or cycle < cycles - 1:
                     delay = random.uniform(*self.delay_range)
                     if self.verbose:
                         print(f"  Waiting {delay:.1f}s...")

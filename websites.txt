@@ -1,6 +1,18 @@
 # Website List for Traffic Generator
 # Lines starting with # are comments and will be ignored
 # URLs can be with or without http:// prefix (https:// will be added automatically)
+#
+# SSL Certificate Control:
+# Add [insecure] flag after URL to skip SSL certificate verification
+# Useful for local sites with self-signed certificates
+# Example: localhost:8443 [insecure]
+# Example: dev.internal.com [insecure]
+
+# Local Development Sites (with self-signed SSL certificates)
+# Uncomment and modify these examples for your local sites:
+# localhost:8443 [insecure]
+# dev.myapp.local [insecure]
+# 192.168.1.100:8443 [insecure]
 
 # Popular News Sites
 bbc.com

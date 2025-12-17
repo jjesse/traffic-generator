@@ -141,7 +141,16 @@ class TrafficGenerator {
         }
     }
     
-    [string[]] LoadWebsites([string]$filepath) {
+    [hashtable[]] LoadWebsites([string]$filepath) {
+        <#
+        .SYNOPSIS
+        Load websites from file with optional [insecure] flag for SSL verification control
+        
+        .DESCRIPTION
+        Returns array of hashtables with URL and VerifySSL properties
+        URLs can be marked with [insecure] flag to skip SSL verification:
+        example.com [insecure]
+        #>
         if (-not (Test-Path $filepath)) {
             Write-Error "Error: File '$filepath' not found"
             exit 1
@@ -152,14 +161,28 @@ class TrafficGenerator {
                 $_.Trim() -ne "" -and -not $_.StartsWith("#")
             }
             
-            # Normalize URLs - add https:// if missing
+            # Normalize URLs and check for [insecure] flag
             $normalized = @()
-            foreach ($url in $websites) {
-                $url = $url.Trim()
+            foreach ($line in $websites) {
+                $verifySSL = $true
+                $url = $line.Trim()
+                
+                # Check for [insecure] flag (case-insensitive)
+                if ($url -match '\[insecure\]') {
+                    $url = $url -replace '\[insecure\]', '' -replace '\s+', ' '
+                    $url = $url.Trim()
+                    $verifySSL = $false
+                }
+                
+                # Normalize URL - add https:// if missing
                 if (-not ($url.StartsWith("http://") -or $url.StartsWith("https://"))) {
                     $url = "https://$url"
                 }
-                $normalized += $url
+                
+                $normalized += @{
+                    URL = $url
+                    VerifySSL = $verifySSL
+                }
             }
             
             return $normalized
@@ -170,7 +193,17 @@ class TrafficGenerator {
         }
     }
     
-    [hashtable] VisitWebsite([string]$url) {
+    [hashtable] VisitWebsite([string]$url, [bool]$verifySSL = $true) {
+        <#
+        .SYNOPSIS
+        Visit a website with optional SSL verification control
+        
+        .PARAMETER url
+        Website URL to visit
+        
+        .PARAMETER verifySSL
+        Whether to verify SSL certificates (False for self-signed certs)
+        #>
         $attempt = 0
         $startTime = Get-Date
         
@@ -185,8 +218,29 @@ class TrafficGenerator {
                     }
                 }
                 
-                # Make web request
-                $response = Invoke-WebRequest -Uri $url -TimeoutSec $this.Timeout -UseBasicParsing -MaximumRedirection 5 -ErrorAction Stop
+                # Make web request with optional SSL verification skip
+                $requestParams = @{
+                    Uri = $url
+                    TimeoutSec = $this.Timeout
+                    UseBasicParsing = $true
+                    MaximumRedirection = 5
+                    ErrorAction = 'Stop'
+                }
+                
+                # Add SkipCertificateCheck for PowerShell 6+ when SSL verification is disabled
+                if (-not $verifySSL) {
+                    # Check PowerShell version - use Get-Variable to access PSVersionTable in class context
+                    $psVersion = (Get-Variable -Name PSVersionTable -ValueOnly).PSVersion.Major
+                    if ($psVersion -ge 6) {
+                        $requestParams['SkipCertificateCheck'] = $true
+                    }
+                    else {
+                        # For PowerShell 5.1, disable certificate validation globally (less secure)
+                        [System.Net.ServicePointManager]::ServerCertificateValidationCallback = {$true}
+                    }
+                }
+                
+                $response = Invoke-WebRequest @requestParams
                 $responseTime = ((Get-Date) - $startTime).TotalMilliseconds
                 $bytesReceived = $response.Content.Length
                 
@@ -350,7 +404,7 @@ class TrafficGenerator {
         return $true
     }
     
-    [void] GenerateTraffic([string[]]$websites, [int]$cycles, [bool]$randomize) {
+    [void] GenerateTraffic([hashtable[]]$websites, [int]$cycles, [bool]$randomize) {
         $totalVisits = $websites.Count * $cycles
         
         Write-Host "Starting traffic generation..." -ForegroundColor Cyan
@@ -371,8 +425,10 @@ class TrafficGenerator {
             }
             
             for ($i = 0; $i -lt $sitesToVisit.Count; $i++) {
-                $url = $sitesToVisit[$i]
-                $result = $this.VisitWebsite($url)
+                $urlData = $sitesToVisit[$i]
+                $url = $urlData.URL
+                $verifySSL = $urlData.VerifySSL
+                $result = $this.VisitWebsite($url, $verifySSL)
                 
                 # Track error types for statistics
                 if (-not $result.success) {

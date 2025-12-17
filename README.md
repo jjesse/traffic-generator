@@ -45,6 +45,9 @@ Unblock-File -Path .\traffic.ps1
 - 📊 Detailed statistics and success/failure tracking
 - 🔍 Verbose mode for debugging
 - ⏰ Easy to schedule for automated traffic generation
+- 🔓 **SSL certificate control** - Skip verification for self-signed certs (NEW!)
+- 🔁 Retry logic with exponential backoff
+- 📝 Structured logging (CSV/JSON)
 
 ## 📝 Website List Format
 
@@ -58,9 +61,15 @@ https://example.com
 
 # URLs without http:// will automatically get https:// added
 stackoverflow.com
+
+# Skip SSL verification for self-signed certificates
+localhost:8443 [insecure]
+dev.internal.com [insecure]
 ```
 
 See `websites.txt` for a complete example.
+
+**SSL Certificate Control:** Add `[insecure]` after any URL to skip SSL certificate verification. This is useful for local development servers with self-signed certificates. See [SSL_CERTIFICATE_GUIDE.md](SSL_CERTIFICATE_GUIDE.md) for details.
 
 ## 🎯 Common Use Cases
 
@@ -73,6 +82,7 @@ See `websites.txt` for a complete example.
 
 - **[README-Python.md](README-Python.md)** - Python version installation, usage, scheduling (cron/systemd), troubleshooting
 - **[README-PowerShell.md](README-PowerShell.md)** - PowerShell version setup, Windows Task Scheduler, troubleshooting
+- **[SSL_CERTIFICATE_GUIDE.md](SSL_CERTIFICATE_GUIDE.md)** - SSL certificate handling for self-signed certs
 - **[.github/copilot-instructions.md](.github/copilot-instructions.md)** - AI agent guidance for development
 
 ## ⚙️ Scheduling

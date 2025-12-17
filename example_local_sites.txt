@@ -1,0 +1,16 @@
+# Example: Testing with Local Development Sites
+# This file demonstrates SSL certificate control
+
+# Production sites - verify SSL normally
+google.com
+github.com
+
+# Local development sites with self-signed certificates
+# Add [insecure] flag to skip SSL verification
+# localhost:3000 [insecure]
+# localhost:8443 [insecure]
+# 192.168.1.100:8080 [insecure]
+# dev.myapp.local [insecure]
+
+# More production sites
+example.com
