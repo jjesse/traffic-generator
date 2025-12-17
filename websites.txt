@@ -36,8 +36,4 @@ linkedin.com
 digg.com
 youtube.com
 
-# JesseFamily Websites
-sun.jessefamily.local [insecure]
-jupiter.jessefamily.local [insecure]
-saturn.jessefamily.local [insecure]
-milkyway.jessefamily.local [insecure]
+
