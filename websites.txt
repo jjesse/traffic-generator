@@ -36,37 +36,8 @@ linkedin.com
 digg.com
 youtube.com
 
-# North Korean Websites
-airkoryo.com.kp
-cooks.org.kp
-friend.com.kp
-gnu.rep.kp
-kcna.kp
-naenara.com.kp
-rodong.rep.kp
-
-# Iranian Websites
-https://www.iranintl.com/en
-https://en.irna.ir/
-https://president.ir/en
-https://www.presstv.ir/
-
-# Russian Websites
-yandex.ru
-rt.com
-sputniknews.com
-tass.com
-ria.ru
-iz.ru
-kp.ru
-gazeta.ru
-life.ru
-lenta.ru
-mk.ru
-pravda.ru
-
 # JesseFamily Websites
-sun.jessefamily.local
-juptier.jessefamily.local
-saturn.jessefamily.local
-
+sun.jessefamily.local [insecure]
+juptier.jessefamily.local [insecure]
+saturn.jessefamily.local [insecure]
+milkyway.jessefamily.local [insecure]
