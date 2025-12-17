@@ -209,7 +209,7 @@ class TrafficGenerator:
             'response_time_ms': round(response_time * 1000, 2),
             'bytes_received': bytes_received,
             'success': success,
-            'error': error if error else '',
+            'error_message': error if error else '',
             'retries': retries
         }
         
@@ -226,7 +226,7 @@ class TrafficGenerator:
                     json.dump(self.log_entries, f, indent=2)
             elif self.log_format == 'csv':
                 with open(self.log_file, 'w', newline='') as f:
-                    fieldnames = ['timestamp', 'url', 'final_url', 'status_code', 'response_time_ms', 'bytes_received', 'success', 'error', 'retries']
+                    fieldnames = ['timestamp', 'url', 'final_url', 'status_code', 'response_time_ms', 'bytes_received', 'success', 'error_message', 'retries']
                     writer = csv.DictWriter(f, fieldnames=fieldnames)
                     writer.writeheader()
                     writer.writerows(self.log_entries)

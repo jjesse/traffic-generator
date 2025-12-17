@@ -311,7 +311,7 @@ class TrafficGenerator {
         return @{ success = $false; error_type = 'network_error' }
     }
     
-    [void] LogVisit([string]$url, $statusCode, [double]$responseTimeMs, [int]$bytesReceived, [bool]$success, [string]$error, [int]$retries, [string]$finalUrl) {
+    [void] LogVisit([string]$url, $statusCode, [double]$responseTimeMs, [int]$bytesReceived, [bool]$success, [string]$errorMsg, [int]$retries, [string]$finalUrl) {
         if (-not $this.LogFile) {
             return
         }
@@ -324,7 +324,7 @@ class TrafficGenerator {
             response_time_ms = [math]::Round($responseTimeMs, 2)
             bytes_received = $bytesReceived
             success = $success
-            error = if ($error) { $error } else { "" }
+            error_message = if ($errorMsg) { $errorMsg } else { "" }
             retries = $retries
         }
         
